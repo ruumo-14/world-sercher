@@ -15,21 +15,43 @@
   townArt.src="/assets/world-sercher-gba-atlas.png";
   townArt.onerror=()=>console.warn("新しい街素材を読み込めませんでした。");
   let interior=null;
-  // Use the user's 16 original GIFs directly. The files are never edited or re-encoded.
+  // Keep all 16 source GIFs untouched. Decode their frames explicitly because
+  // Canvas drawImage(HTMLImageElement) is specified to draw only the first GIF frame.
   const playerDirectionFiles={
     "up":"north","up-right":"north-east","right":"east","down-right":"south-east",
     "down":"south","down-left":"south-west","left":"west","up-left":"north-west"
   };
   const playerGifSprites={walking:{},running:{}};
+  async function loadPlayerGif(mode,direction,src){
+    const entry={frames:null,image:new Image()};
+    entry.image.src=src;
+    entry.image.onerror=()=>console.warn("主人公GIFを読み込めません:",src);
+    playerGifSprites[mode][direction]=entry;
+    if(typeof ImageDecoder==="undefined")return;
+    try{
+      const response=await fetch(src,{cache:"force-cache"});
+      if(!response.ok)throw new Error("HTTP "+response.status);
+      const decoder=new ImageDecoder({data:await response.arrayBuffer(),type:"image/gif",preferAnimation:true});
+      await decoder.tracks.ready;
+      const track=decoder.tracks.selectedTrack;
+      const count=Math.max(1,track?.frameCount||1);
+      const frames=[];
+      for(let i=0;i<count;i++){
+        const result=await decoder.decode({frameIndex:i});
+        const bitmap=await createImageBitmap(result.image);
+        const duration=Math.max(20,(Number(result.image.duration)||100000)/1000);
+        result.image.close();
+        frames.push({bitmap,duration});
+      }
+      decoder.close();
+      entry.frames=frames;
+    }catch(error){
+      console.warn("主人公GIFのフレーム展開に失敗しました:",src,error);
+    }
+  }
   for(const [direction,suffix] of Object.entries(playerDirectionFiles)){
-    const walking=new Image();
-    walking.src="/assets/Idle_walking-8-frames_"+suffix+(suffix==="south"?" (1)":"")+".gif";
-    walking.onerror=()=>console.warn("主人公の歩行GIFを読み込めません:",walking.src);
-    playerGifSprites.walking[direction]=walking;
-    const running=new Image();
-    running.src="/assets/Idle_running-8-frames_"+suffix+".gif";
-    running.onerror=()=>console.warn("主人公の走行GIFを読み込めません:",running.src);
-    playerGifSprites.running[direction]=running;
+    loadPlayerGif("walking",direction,"/assets/Idle_walking-8-frames_"+suffix+(suffix==="south"?" (1)":"")+".gif");
+    loadPlayerGif("running",direction,"/assets/Idle_running-8-frames_"+suffix+".gif");
   }
   window.WS_PLAYER_GIF_SPRITES=playerGifSprites;
   const $=id=>document.getElementById(id);
@@ -672,11 +694,27 @@
     const direction=playerDirectionFiles[p.dir]?p.dir:"down";
     const mode=p.running?"running":"walking";
     const sprite=playerGifSprites[mode][direction];
-    if(!sprite||!sprite.complete||!sprite.naturalWidth)return false;
-    // Draw the original animated GIF directly; only its on-screen placement is scaled.
-    ctx.save();ctx.imageSmoothingEnabled=false;
-    ctx.drawImage(sprite,q.x-36,q.y-72,72,72);
-    ctx.restore();
+    if(!sprite)return false;
+    const frames=sprite.frames;
+    if(frames&&frames.length){
+      let frame=frames[0];
+      if(p.moving&&frames.length>1){
+        const total=frames.reduce((sum,item)=>sum+item.duration,0);
+        let elapsed=performance.now()%total;
+        for(const item of frames){
+          if(elapsed<item.duration){frame=item;break;}
+          elapsed-=item.duration;
+        }
+      }
+      ctx.save();ctx.imageSmoothingEnabled=false;
+      ctx.drawImage(frame.bitmap,q.x-36,q.y-72,72,72);
+      ctx.restore();
+    }else if(sprite.image.complete&&sprite.image.naturalWidth){
+      // Static first-frame fallback for browsers without WebCodecs ImageDecoder.
+      ctx.save();ctx.imageSmoothingEnabled=false;
+      ctx.drawImage(sprite.image,q.x-36,q.y-72,72,72);
+      ctx.restore();
+    }else return false;
     if(p.name){
       ctx.save();ctx.font="bold 11px 'Noto Sans JP',sans-serif";ctx.textAlign="center";ctx.lineWidth=3;
       ctx.strokeStyle="#355044";ctx.strokeText(p.name,q.x,q.y-77);
