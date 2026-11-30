@@ -900,7 +900,9 @@
   }
   function drawMinimap(){
     const mapCanvas=$("minimap");
-    if(!mapCanvas||!started||interior)return;
+    if(!mapCanvas)return;
+    if(!started||interior){mapCanvas.style.display="none";return;}
+    mapCanvas.style.display="block";
     const mapCtx=mapCanvas.getContext("2d");
     const mw=mapCanvas.width,mh=mapCanvas.height;
     const sx=mw/worldW,sy=mh/worldH;
