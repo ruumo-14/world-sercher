@@ -898,9 +898,33 @@
     // Battle actors remain in the established side-view battle coordinates.
     drawBattle();
   }
+  function drawMinimap(){
+    const mapCanvas=$("minimap");
+    if(!mapCanvas||!started||interior)return;
+    const mapCtx=mapCanvas.getContext("2d");
+    const mw=mapCanvas.width,mh=mapCanvas.height;
+    const sx=mw/worldW,sy=mh/worldH;
+    mapCtx.clearRect(0,0,mw,mh);
+    mapCtx.fillStyle="#83ad68";mapCtx.fillRect(0,0,mw,mh);
+    mapCtx.fillStyle="#72b8c5";mapCtx.fillRect(water.x*sx,water.y*sy,water.w*sx,water.h*sy);
+    mapCtx.strokeStyle="#d7c69b";mapCtx.lineWidth=5;
+    mapCtx.beginPath();
+    mapCtx.moveTo(0,town.y*sy);mapCtx.lineTo(mw,town.y*sy);
+    mapCtx.moveTo(town.x*sx,0);mapCtx.lineTo(town.x*sx,mh);
+    mapCtx.stroke();
+    mapCtx.fillStyle="#c9b78b";
+    for(const b of buildings)mapCtx.fillRect(b.x*sx,b.y*sy,Math.max(2,b.w*sx),Math.max(2,b.h*sy));
+    mapCtx.fillStyle="#fff0b4";
+    for(const n of npcs)mapCtx.fillRect(n.x*sx-1,n.y*sy-1,2,2);
+    mapCtx.fillStyle="#8a72b5";
+    for(const p of others.values()){mapCtx.beginPath();mapCtx.arc(p.x*sx,p.y*sy,2.5,0,Math.PI*2);mapCtx.fill();}
+    mapCtx.fillStyle="#f5c94f";mapCtx.strokeStyle="#493b2b";mapCtx.lineWidth=1.5;
+    mapCtx.beginPath();mapCtx.arc(player.x*sx,player.y*sy,4,0,Math.PI*2);mapCtx.fill();mapCtx.stroke();
+    mapCtx.strokeStyle="#f5ead1";mapCtx.lineWidth=2;mapCtx.strokeRect(.5,.5,mw-1,mh-1);
+  }
   function render(){
     ctx.clearRect(0,0,W,H);
-    if(battle){drawBattle();return;}
+    if(battle){drawBattle();drawMinimap();return;}
     if(interior){drawInterior();return;}
     drawGround();
     const objects=[];
@@ -936,6 +960,7 @@
     }}));
     objects.sort((a,b)=>a.depth-b.depth).forEach(o=>o.draw());
     applyStorybookTexture();
+    drawMinimap();
   }
 
   function update(dt){
