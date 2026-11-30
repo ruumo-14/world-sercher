@@ -18,7 +18,7 @@ module.exports = async function handler(req, res) {
       return send(res, 200, {
         gameData: {
           ...gameData,
-          level: Math.max(1, Math.min(200, Number(gameData.level ?? row?.level ?? 1) || 1)),
+          level: Math.max(1, Math.min(100, Number(gameData.level ?? row?.level ?? 1) || 1)),
           gold: Math.max(0, Number(gameData.gold ?? row?.gold ?? 0) || 0),
         },
       });
@@ -36,7 +36,7 @@ module.exports = async function handler(req, res) {
       if (Buffer.byteLength(serialized, "utf8") > 1000000) {
         return send(res, 413, { error: "保存データが大きすぎます。" });
       }
-      const level = Math.max(1, Math.min(200, Math.floor(Number(data.level) || 1)));
+      const level = Math.max(1, Math.min(100, Math.floor(Number(data.level) || 1)));
       const gold = Math.max(0, Math.min(2000000000, Math.floor(Number(data.gold) || 0)));
       const previousRows = await db("game_saves", {
         select: "level,gold,level_record_at,gold_record_at",
