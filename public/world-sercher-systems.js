@@ -1,43 +1,32 @@
 "use strict";
 (() => {
-  const open = document.getElementById("open-systems");
-  const panel = document.getElementById("systems-panel");
-  const content = document.getElementById("systems-content");
-  const close = document.getElementById("close-systems");
-  if (!open || !panel || !content || !close) return;
-
-  const pages = [
-    ["world","世界・冒険","巨大なシームレス世界。中央大陸と複数の島・小大陸を物語の進行で解放。最初の町は中央大陸南部のリーフェル。8方向移動。フィールドでは歩行中に突然エンカウントし、画面を暗転して横スクロール型アクション戦闘へ移行。陸上乗り物のみで速度は徒歩の約2〜3倍まで。水上・空中移動はなし。"],
-    ["character","キャラクター","開始時の種族は人間。冒険の進行で種族変更を解放し、変更回数には制限。種族差は極端にしない。キャラクターLv.上限200、上限到達後は経験値を得ない。将来のアップデートで上限を段階的に拡張。能力値の自由振り分けはなし。"],
-    ["jobs","職業・スキル","全12職業：戦士、魔法使い、弓使い、採掘師、木こり、採集師、鍛冶師、調理師、服飾職人、農家、釣り師、商人。同時に就ける職業は1つ、変更は1日1回。職業Lv.上限50。職業ごとの経験値・スキル記録は転職後も保持。職業スキルと全職業共通スキルを別管理。スキル強化は専用施設、冒険アイテムで新スキルを習得。"],
-    ["combat","戦闘・ダンジョン","戦闘はアクション型で、戦闘中のみ横スクロール。回避には待ち時間があり、無敵時間は非常に短い。特殊な状態異常の一部は専用アイテムで対処。通常戦闘は画面右端まで進むと逃走可能。ダンジョンは固定マップ・繰り返し挑戦可能・難易度3段階。落とし穴と珍しい敵は配置しない。難しい場所ほど敵と罠の脅威を上げる。"],
-    ["gear","装備・所持品","装備レア度はN/R/SR/SSR/UR。装備ごとに必要素材が異なり、専用施設で個別に最大+10まで強化。同じ装備を複数所持可能。装備外見のカスタマイズあり。インベントリの所持数上限なし。"],
-    ["life","生活・自宅","採集・採掘・伐採・釣り・農業・料理・クラフト・施設利用。家は最初から所有し、リーフェル住宅区に配置。GOLDで10段階拡張。外観サイズは変えず、入室時の内装だけ広くする。最大3部屋を廊下で接続。家具はマス目配置・90度回転・上限あり。家具専用収納、配置は手動保存。家は自分専用で他プレイヤーは入れず、訪問履歴も保存しない。"],
-    ["pets","ペット・乗り物","ペットはガチャで入手。同行は1体、攻撃せず、HPや戦闘不能状態を持たず、パッシブ効果のみ。進化は最大2段階。乗り物は陸上のみ、初期5〜8種類、ガチャ入手、レベルなし。色違いは低確率。"],
-    ["gacha","ガチャ","チケット専用でGOLDでは回せない。対象カテゴリはペット・乗り物・家具・装飾・庭用品・プロフィール装飾・コレクション宝物・スタンプ。毎日05:00にチケット2枚。10連は11個、11個目はR以上。カテゴリごとに100回天井。排出率：UR2%、SSR5%、SR13%、R30%、N50%。重複はカテゴリ別ポイントに変換し交換所で利用。"],
-    ["quests","クエスト・ギルド","冒険者ギルド施設で依頼を受注し、冒険者ランクを上げる。受注中クエストは最大10件。プレイヤーが作るギルドはなく、ギルドチャットもなし。ギルド内にGOLDとクエスト達成のみが報酬の依頼を設置。難易度に応じて通常・ハード・エキスパートの達成換算を設定済み。"],
-    ["market","マーケット","個人露店はなし。市場施設のみで取引。ほぼすべての取引可能アイテムを出品可能。最大同時5出品、期間7日、売れなければ返却、出品取消はいつでも可能。出品手数料GOLD、販売手数料10%。価格は自由設定だがレア度ごとの最低価格あり。数量まとめ売り、購入は1回99個まで、購入確認あり。売上は専用NPCから受取、30日で失効。取引履歴を保存。"],
-    ["social","交流・チャット","フレンド最大50人。申請は名前検索・相手の承認が必要。1対1チャットと最大20人グループチャット、全体チャット。テキストとスタンプのみ。全体チャットは50文字・送信間隔1.5秒・表示20件・履歴100件。ギルドチャットなし。アイテム/GOLDのプレゼント、パーティー、協力クエストなし。通報・ブロック・不適切語の自動検出を導入。"],
-    ["ranking","ランキング","対象は総レベル・GOLD所持・ミニゲーム。ゲーム開始からの累積記録で順位を決め、記録はリセットしない。毎週順位確定と報酬配布。上位50人表示、自分の順位はいつでも確認。同点は先に達成した人が上位。直近10週の記録を保存。報酬は専用NPCから受取、次回配布までに受け取らないと失効。不自然な記録は確認。"],
-    ["arena","闘技場","専用闘技場で1対1ランダムマッチ。レベルのみ補正し、装備差は残す。制限3分、参加費GOLD、勝利報酬なし、敗者は参加費を失う。アイテム使用不可、降参可能、1日回数制限なし、再戦可能。切断した側の負け。対戦履歴を保存。"],
-    ["titles","称号・実績","称号はクエスト・実績・ランキング・イベント・ダンジョン・隠し条件で獲得。最大5個装備、能力補正なし。未獲得称号は???表示。実績は戦闘・探索・採集・生活・交流・収集。各1段階、達成時にGOLD/アイテムを自動獲得。達成日時を保存。"],
-    ["events","イベント・更新","定期開催ではなく不定期。季節・通常イベントを7日間開催。専用エリア、全員参加可能、GOLDと通常アイテム、イベントランキング。過去イベントを再開催する場合あり。告知・更新履歴・不具合情報はゲーム内のみ。新エリアや機能追加、改善、バグ修正、バランス調整を不定期実施。"],
-    ["profile","プロフィール","名前・Lv・称号・種族・職業・実績数・GOLD・最終ログイン日時を表示。自己紹介は最大50文字。プリセット画像、フレーム・装飾アイコン。公開範囲は全プレイヤー。検索は名前のみ。プロフィールから閲覧・フレンド申請・チャット開始。"],
-    ["bug","不具合報告","不具合・改善提案を送信。発生場所・状況を記入し、画像添付可能。自分の報告履歴と運営からの返信を確認。重複報告も可能。"],
-    ["settings","基本設定","日本語のみ・PC向け・画面サイズに合わせて調整。サーバー保存。基本プレイ無料。プレイヤー名はいつでも変更可能。ウィンドウを閉じるとログアウト。新機能追加と不具合修正・バランス調整の両方を実施。"]
+  const open=document.getElementById("open-systems");
+  const panel=document.getElementById("systems-panel");
+  const content=document.getElementById("systems-content");
+  const close=document.getElementById("close-systems");
+  if(!open||!panel||!content||!close)return;
+  const pages=[
+    ["world","世界・マップ","World Sercherは友達と遊ぶオンライン・ファンタジーRPG。舞台は広大な世界。中央大陸と島・小大陸を用意し、ストーリー進行に合わせて探索地域を広げる。最初の町は中央大陸南部のリーフェル。見下ろし型の2Dマップで8方向に移動し、歩行と走行を切り替える。"],
+    ["town","リーフェル","川に囲まれた草原の町。中央広場を中心に、川・橋・道・建物・自然物を配置する。建物は施設ごとに見た目を分け、入室できるようにする。右上のミニマップで周囲を確認できる。"],
+    ["people","種族・NPC","開始時の種族は人間。別種族への変更はストーリー進行で解放する。種族ごとに特徴を持たせるが、全体の強さは極端に偏らないよう調整する。NPCは町で生活し、会話や贈り物で好感度が変化する。主要NPC6人に各8〜12イベント程度の任意ストーリーを用意する。"],
+    ["jobs","職業・成長","同時に就ける職業は1つ、変更は1日1回。職業レベルは職業ごとに保存する。全12職業：戦士・魔法使い・弓使い・採掘師・木こり・採集師・鍛冶師・調理師・服飾職人・農家・釣り師・商人。職業スキルと共通スキルを分ける。プレイヤーレベルの初期上限は100。"],
+    ["adventure","冒険・生活","戦闘・探索に加え、採集・採掘・伐採・釣り・農業・料理・クラフト・家づくりを楽しめるようにする。自宅には家具や装飾品を置ける。ペットや陸上の乗り物も収集要素として用意する。"],
+    ["battle","戦闘・競争","冒険中の戦闘、ボス、ダンジョンを用意する。友達との競争としてPvPやミニゲーム、全体・期間別ランキングを計画する。ランキングには報酬アイテムを用意する。"],
+    ["economy","通貨・取引","通貨はGOLDの1種類。市場・プレイヤー個人商店・オークションを用意し、素材や制作物を売買できるようにする。"],
+    ["social","オンライン・交流","友達と同じ世界で遊ぶことを重視する。フレンド、チャット、オンライン同期を用意する。協力や競争の遊び方を今後追加できる構成にする。"],
+    ["art","グラフィックの重要ルール","主人公は提供された8方向の歩行GIF8個・走行GIF8個をそのまま使用する。元ファイルの描き直し・色変更・変形・切り抜き・フレーム変更・再生成は禁止。周囲のマップやキャラクターを主人公に合わせる。"]
   ];
-  const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-  function render() {
-    const nav = pages.map(p => '<button type="button" class="ws-tab" data-page="'+p[0]+'">'+esc(p[1])+'</button>').join("");
-    const details = pages.map(p => '<article class="ws-detail" data-detail="'+p[0]+'"><h3>'+esc(p[1])+'</h3><p>'+esc(p[2])+'</p></article>').join("");
-    content.innerHTML = '<nav class="ws-tabs">'+nav+'</nav><div class="ws-details">'+details+'</div>';
-    content.querySelectorAll("[data-page]").forEach(b => b.addEventListener("click", () => {
-      content.querySelectorAll("[data-page]").forEach(x => x.classList.toggle("active",x===b));
-      content.querySelectorAll("[data-detail]").forEach(x => x.classList.toggle("active",x.dataset.detail===b.dataset.page));
+  const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  function render(){
+    const nav=pages.map(p=>'<button type="button" class="ws-tab" data-page="'+p[0]+'">'+esc(p[1])+'</button>').join("");
+    const details=pages.map(p=>'<article class="ws-detail" data-detail="'+p[0]+'"><h3>'+esc(p[1])+'</h3><p>'+esc(p[2])+'</p></article>').join("");
+    content.innerHTML='<nav class="ws-tabs">'+nav+'</nav><div class="ws-details">'+details+'</div>';
+    content.querySelectorAll("[data-page]").forEach(b=>b.addEventListener("click",()=>{
+      content.querySelectorAll("[data-page]").forEach(x=>x.classList.toggle("active",x===b));
+      content.querySelectorAll("[data-detail]").forEach(x=>x.classList.toggle("active",x.dataset.detail===b.dataset.page));
     }));
-    const first = content.querySelector("[data-page]");
-    if(first) first.click();
+    content.querySelector("[data-page]")?.click();
   }
-  open.addEventListener("click", () => { panel.classList.remove("hidden"); render(); });
-  close.addEventListener("click", () => panel.classList.add("hidden"));
+  open.addEventListener("click",()=>{panel.classList.remove("hidden");render();});
+  close.addEventListener("click",()=>panel.classList.add("hidden"));
 })();
