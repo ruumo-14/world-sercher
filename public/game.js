@@ -54,6 +54,13 @@
     loadPlayerGif("running",direction,"/assets/Idle_running-8-frames_"+suffix+".gif");
   }
   window.WS_PLAYER_GIF_SPRITES=playerGifSprites;
+  // New south-facing player sprite sheet: 8 walking frames + 8 running frames.
+  const playerSouthSheet=new Image();
+  fetch("/assets/player-south-movement.b64",{cache:"force-cache"})
+    .then(response=>{if(!response.ok)throw new Error("HTTP "+response.status);return response.text();})
+    .then(encoded=>{playerSouthSheet.src="data:image/png;base64,"+encoded.trim();})
+    .catch(error=>console.warn("南向き主人公素材を読み込めません:",error));
+
   const $=id=>document.getElementById(id);
   const startPanel=$("start-panel"),authForm=$("auth-form"),accountName=$("account-name"),password=$("account-password"),characterName=$("character-name"),nameWrap=$("character-name-wrap"),authMessage=$("auth-message"),authSubmit=$("auth-submit"),loginTab=$("login-tab"),registerTab=$("register-tab"),notice=$("notice"),hudName=$("hud-name"),onlineCount=$("online-count"),connectionState=$("connection-state");
   const player={id:null,name:"冒険者",x:1600,y:1300,speed:155,dir:"down",species:"人間",hair:"栗色",skin:"明るい肌",eyes:"青",style:"旅人",outfit:"#4f78a5",accessory:"なし"};
@@ -692,6 +699,27 @@
   }
   function drawMovementSprite(p,q){
     const direction=playerDirectionFiles[p.dir]?p.dir:"down";
+    // 南向きだけ、新しく採用した8フレーム素材を使う。
+    if(direction==="down"&&playerSouthSheet.complete&&playerSouthSheet.naturalWidth){
+      const frameWidth=playerSouthSheet.naturalWidth/8;
+      const frameHeight=playerSouthSheet.naturalHeight/2;
+      const row=p.running?1:0;
+      const frame=p.moving?Math.floor(performance.now()/(p.running?75:110))%8:0;
+      ctx.save();
+      ctx.imageSmoothingEnabled=false;
+      ctx.drawImage(
+        playerSouthSheet,
+        frame*frameWidth,row*frameHeight,frameWidth,frameHeight,
+        q.x-28,q.y-112,56,112
+      );
+      ctx.restore();
+      if(p.name){
+        ctx.save();ctx.font="bold 11px 'Noto Sans JP',sans-serif";ctx.textAlign="center";ctx.lineWidth=3;
+        ctx.strokeStyle="#355044";ctx.strokeText(p.name,q.x,q.y-116);
+        ctx.fillStyle="#fff8df";ctx.fillText(p.name,q.x,q.y-116);ctx.restore();
+      }
+      return true;
+    }
     const mode=p.running?"running":"walking";
     const sprite=playerGifSprites[mode][direction];
     if(!sprite)return false;
@@ -710,7 +738,6 @@
       ctx.drawImage(frame.bitmap,q.x-36,q.y-72,72,72);
       ctx.restore();
     }else if(sprite.image.complete&&sprite.image.naturalWidth){
-      // Static first-frame fallback for browsers without WebCodecs ImageDecoder.
       ctx.save();ctx.imageSmoothingEnabled=false;
       ctx.drawImage(sprite.image,q.x-36,q.y-72,72,72);
       ctx.restore();
