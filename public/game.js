@@ -706,17 +706,20 @@
       const row=p.running?1:0;
       const frame=p.moving?Math.floor(performance.now()/(p.running?75:110))%8:0;
       ctx.save();
+      // Draw the adventurer fully opaque and with a compact, roughly 3-head-tall in-game shape.
+      ctx.globalAlpha=1;
+      ctx.filter="none";
       ctx.imageSmoothingEnabled=false;
       ctx.drawImage(
         playerSouthSheet,
         frame*frameWidth,row*frameHeight,frameWidth,frameHeight,
-        q.x-28,q.y-112,56,112
+        q.x-32,q.y-88,64,88
       );
       ctx.restore();
       if(p.name){
         ctx.save();ctx.font="bold 11px 'Noto Sans JP',sans-serif";ctx.textAlign="center";ctx.lineWidth=3;
-        ctx.strokeStyle="#355044";ctx.strokeText(p.name,q.x,q.y-116);
-        ctx.fillStyle="#fff8df";ctx.fillText(p.name,q.x,q.y-116);ctx.restore();
+        ctx.strokeStyle="#355044";ctx.strokeText(p.name,q.x,q.y-92);
+        ctx.fillStyle="#fff8df";ctx.fillText(p.name,q.x,q.y-92);ctx.restore();
       }
       return true;
     }
