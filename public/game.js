@@ -705,7 +705,8 @@
       const frameCounts=[7,8,7,8,7,8,7,8];
       const count=frameCounts[directionIndex];
       const row=directionIndex*2+(p.running?1:0);
-      const frame=p.moving?Math.floor(performance.now()/(p.running?85:125))%count:0;
+      const animationTime=Number.isFinite(p.walkClock)?p.walkClock:performance.now()/1000;
+      const frame=p.moving?Math.floor(animationTime/(p.running?0.085:0.125))%count:0;
       ctx.save();
       ctx.imageSmoothingEnabled=false;
       ctx.globalAlpha=1;
