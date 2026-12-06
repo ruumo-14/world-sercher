@@ -54,12 +54,11 @@
     loadPlayerGif("running",direction,"/assets/Idle_running-8-frames_"+suffix+".gif");
   }
   window.WS_PLAYER_GIF_SPRITES=playerGifSprites;
-  // New south-facing player sprite sheet: 8 walking frames + 8 running frames.
-  const playerSouthSheet=new Image();
-  fetch("/assets/player-south-movement.b64",{cache:"force-cache"})
-    .then(response=>{if(!response.ok)throw new Error("HTTP "+response.status);return response.text();})
-    .then(encoded=>{playerSouthSheet.src="data:image/png;base64,"+encoded.trim();})
-    .catch(error=>console.warn("南向き主人公素材を読み込めません:",error));
+  // New player atlas: 8 directions, walking/running rows, 64x88 cells.
+  const playerDirectionAtlas=new Image();
+  playerDirectionAtlas.src="/assets/player-direction-atlas.png";
+  playerDirectionAtlas.onerror=()=>console.warn("新しい主人公アトラスを読み込めません。");
+
 
   const $=id=>document.getElementById(id);
   const startPanel=$("start-panel"),authForm=$("auth-form"),accountName=$("account-name"),password=$("account-password"),characterName=$("character-name"),nameWrap=$("character-name-wrap"),authMessage=$("auth-message"),authSubmit=$("auth-submit"),loginTab=$("login-tab"),registerTab=$("register-tab"),notice=$("notice"),hudName=$("hud-name"),onlineCount=$("online-count"),connectionState=$("connection-state");
@@ -699,20 +698,21 @@
   }
   function drawMovementSprite(p,q){
     const direction=playerDirectionFiles[p.dir]?p.dir:"down";
-    // 南向きだけ、新しく採用した8フレーム素材を使う。
-    if(direction==="down"&&playerSouthSheet.complete&&playerSouthSheet.naturalWidth){
-      const frameWidth=playerSouthSheet.naturalWidth/8;
-      const frameHeight=playerSouthSheet.naturalHeight/2;
-      const row=p.running?1:0;
-      const frame=p.moving?Math.floor(performance.now()/(p.running?75:110))%8:0;
+    const directionOrder=["down","down-right","right","up-right","up","up-left","left","down-left"];
+    const directionIndex=directionOrder.indexOf(direction);
+    if(playerDirectionAtlas.complete&&playerDirectionAtlas.naturalWidth&&directionIndex>=0){
+      const cellW=64,cellH=88;
+      const frameCounts=[7,8,7,8,7,8,7,8];
+      const count=frameCounts[directionIndex];
+      const row=directionIndex*2+(p.running?1:0);
+      const frame=p.moving?Math.floor(performance.now()/(p.running?85:125))%count:0;
       ctx.save();
-      // Draw the adventurer fully opaque and with a compact, roughly 3-head-tall in-game shape.
+      ctx.imageSmoothingEnabled=false;
       ctx.globalAlpha=1;
       ctx.filter="none";
-      ctx.imageSmoothingEnabled=false;
       ctx.drawImage(
-        playerSouthSheet,
-        frame*frameWidth,row*frameHeight,frameWidth,frameHeight,
+        playerDirectionAtlas,
+        frame*cellW,row*cellH,cellW,cellH,
         q.x-32,q.y-88,64,88
       );
       ctx.restore();
@@ -738,17 +738,17 @@
         }
       }
       ctx.save();ctx.imageSmoothingEnabled=false;
-      ctx.drawImage(frame.bitmap,q.x-36,q.y-72,72,72);
+      ctx.drawImage(frame.bitmap,q.x-32,q.y-88,64,88);
       ctx.restore();
     }else if(sprite.image.complete&&sprite.image.naturalWidth){
       ctx.save();ctx.imageSmoothingEnabled=false;
-      ctx.drawImage(sprite.image,q.x-36,q.y-72,72,72);
+      ctx.drawImage(sprite.image,q.x-32,q.y-88,64,88);
       ctx.restore();
     }else return false;
     if(p.name){
       ctx.save();ctx.font="bold 11px 'Noto Sans JP',sans-serif";ctx.textAlign="center";ctx.lineWidth=3;
-      ctx.strokeStyle="#355044";ctx.strokeText(p.name,q.x,q.y-77);
-      ctx.fillStyle="#fff8df";ctx.fillText(p.name,q.x,q.y-77);ctx.restore();
+      ctx.strokeStyle="#355044";ctx.strokeText(p.name,q.x,q.y-92);
+      ctx.fillStyle="#fff8df";ctx.fillText(p.name,q.x,q.y-92);ctx.restore();
     }
     return true;
   }
