@@ -109,3 +109,12 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:8/5;image-rendering:pix
 /* Top-right minimap overlay. This is independent from all character sprite files. */
 canvas#minimap{position:absolute;z-index:4;top:14px;right:14px;width:180px;height:130px;aspect-ratio:auto;border:2px solid #f2e4c8;border-radius:8px;background:#83ad68;box-shadow:0 3px 12px #2d342c88;image-rendering:pixelated;pointer-events:none}
 @media(max-width:650px){canvas#minimap{top:8px;right:8px;width:126px;height:91px;border-width:1px}}
+
+/* Temporarily hide social, marketplace, chat, reports and admin overlays while the core RPG is rebuilt. */
+#open-chat,#open-friends,#open-market,#open-bug-report,#logout-button,
+#friends-panel,#market-panel,#bug-report-panel,#chat-panel,#admin-gate,#admin-panel{display:none!important}
+.battle-controls{display:flex;flex-direction:column;gap:8px;padding:10px 12px;margin-top:8px}
+.battle-help{font-size:12px;line-height:1.5}
+.battle-actions{display:flex;flex-wrap:wrap;gap:6px}
+.battle-actions button{padding:8px 11px;border:1px solid #9e7951;border-radius:8px;background:#f1dfbd;color:#49382d;font-weight:700}
+.battle-actions button:active{transform:translateY(1px);background:#dfc18d}
