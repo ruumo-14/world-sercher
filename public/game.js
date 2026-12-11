@@ -17,7 +17,7 @@
   let interior=null;
   // Sprite atlas generated from the currently completed user-provided GIFs.
   // Walking/running: north, north-east, east, south-east, south.
-  // West-facing variants are exact horizontal flips of the matching east-facing art.
+  // West-facing variants are drawn by mirroring the matching east-facing art.
   // Slide: north, south-east (and mirrored south-west), south.
   const playerAnimationAtlas=new Image();
   playerAnimationAtlas.src="/assets/player-animation-atlas.webp";
@@ -252,7 +252,7 @@
   async function checkLogin(){try{const r=await fetch("/api/me",{credentials:"same-origin"}),j=await responseJson(r);if(r.ok&&j.loggedIn)await enterWorld(j.profile);else if(!r.ok)authMessage.textContent=j.error||"アカウント機能を確認してね"}catch(e){authMessage.textContent="サーバーに接続できません。再読み込みしてね。"}}
   checkLogin();
   function currentPlayerState(){
-    return {id:realtimeId,name:player.name,x:player.x,y:player.y,dir:player.dir,moving:!!player.moving,running:!!player.running,walkClock:player.walkClock||0,color:player.outfit,hair:player.hair,skin:player.skin,eyes:player.eyes,style:player.style,accessory:player.accessory};
+    return {id:realtimeId,name:player.name,x:player.x,y:player.y,dir:player.dir,moving:!!player.moving,running:!!player.running,dodging:!!player.dodging,dodgeClock:player.dodgeClock||0,walkClock:player.walkClock||0,color:player.outfit,hair:player.hair,skin:player.skin,eyes:player.eyes,style:player.style,accessory:player.accessory};
   }
   function refreshPresence(){
     if(!realtimeChannel)return;
@@ -670,7 +670,10 @@
     if(!playerAnimationAtlas.complete||!playerAnimationAtlas.naturalWidth)return false;
     const direction=playerDirectionFiles[p.dir]?p.dir:"down";
     const directionOrder=["down","down-right","right","up-right","up","up-left","left","down-left"];
-    const directionIndex=directionOrder.indexOf(direction);
+    // 左向きは右向きの元絵を左右反転して再利用する。
+    const mirroredDirections={"up-left":"up-right","left":"right","down-left":"down-right"};
+    const sourceDirection=mirroredDirections[direction]||direction;
+    const directionIndex=directionOrder.indexOf(sourceDirection);
     if(directionIndex<0)return false;
     const cell=48;
     let modeIndex=p.dodging&&playerSlideDirections.has(direction)?2:(p.running?1:0);
@@ -686,7 +689,13 @@
     ctx.imageSmoothingEnabled=false;
     ctx.globalAlpha=1;
     ctx.filter="none";
-    ctx.drawImage(playerAnimationAtlas,frame*cell,row*cell,cell,cell,q.x-36,q.y-72,72,72);
+    if(Object.prototype.hasOwnProperty.call(mirroredDirections,direction)){
+      ctx.translate(q.x,q.y);
+      ctx.scale(-1,1);
+      ctx.drawImage(playerAnimationAtlas,frame*cell,row*cell,cell,cell,-36,-72,72,72);
+    }else{
+      ctx.drawImage(playerAnimationAtlas,frame*cell,row*cell,cell,cell,q.x-36,q.y-72,72,72);
+    }
     ctx.restore();
     if(p.name){
       ctx.save();ctx.font="bold 11px 'Noto Sans JP',sans-serif";ctx.textAlign="center";ctx.lineWidth=3;
