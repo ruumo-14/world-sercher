@@ -15,54 +15,23 @@
   townArt.src="/assets/world-sercher-gba-atlas.png";
   townArt.onerror=()=>console.warn("新しい街素材を読み込めませんでした。");
   let interior=null;
-  // Keep all 16 source GIFs untouched. Decode their frames explicitly because
-  // Canvas drawImage(HTMLImageElement) is specified to draw only the first GIF frame.
+  // Sprite atlas generated from the currently completed user-provided GIFs.
+  // Walking/running: north, north-east, east, south-east, south.
+  // West-facing variants are exact horizontal flips of the matching east-facing art.
+  // Slide: north, south-east (and mirrored south-west), south.
+  const playerAnimationAtlas=new Image();
+  playerAnimationAtlas.src="/assets/player-animation-atlas.webp";
+  playerAnimationAtlas.onerror=()=>console.warn("主人公アニメーション素材を読み込めません。");
   const playerDirectionFiles={
     "up":"north","up-right":"north-east","right":"east","down-right":"south-east",
     "down":"south","down-left":"south-west","left":"west","up-left":"north-west"
   };
-  const playerGifSprites={walking:{},running:{}};
-  async function loadPlayerGif(mode,direction,src){
-    const entry={frames:null,image:new Image()};
-    entry.image.src=src;
-    entry.image.onerror=()=>console.warn("主人公GIFを読み込めません:",src);
-    playerGifSprites[mode][direction]=entry;
-    if(typeof ImageDecoder==="undefined")return;
-    try{
-      const response=await fetch(src,{cache:"force-cache"});
-      if(!response.ok)throw new Error("HTTP "+response.status);
-      const decoder=new ImageDecoder({data:await response.arrayBuffer(),type:"image/gif",preferAnimation:true});
-      await decoder.tracks.ready;
-      const track=decoder.tracks.selectedTrack;
-      const count=Math.max(1,track?.frameCount||1);
-      const frames=[];
-      for(let i=0;i<count;i++){
-        const result=await decoder.decode({frameIndex:i});
-        const bitmap=await createImageBitmap(result.image);
-        const duration=Math.max(20,(Number(result.image.duration)||100000)/1000);
-        result.image.close();
-        frames.push({bitmap,duration});
-      }
-      decoder.close();
-      entry.frames=frames;
-    }catch(error){
-      console.warn("主人公GIFのフレーム展開に失敗しました:",src,error);
-    }
-  }
-  for(const [direction,suffix] of Object.entries(playerDirectionFiles)){
-    loadPlayerGif("walking",direction,"/assets/Idle_walking-8-frames_"+suffix+(suffix==="south"?" (1)":"")+".gif");
-    loadPlayerGif("running",direction,"/assets/Idle_running-8-frames_"+suffix+".gif");
-  }
-  window.WS_PLAYER_GIF_SPRITES=playerGifSprites;
-  // New player atlas: 8 directions, walking/running rows, 64x88 cells.
-  const playerDirectionAtlas=new Image();
-  playerDirectionAtlas.src="/assets/player-direction-atlas.png";
-  playerDirectionAtlas.onerror=()=>console.warn("新しい主人公アトラスを読み込めません。");
+  const playerSlideDirections=new Set(["up","down-right","down-left","down"]);
 
 
   const $=id=>document.getElementById(id);
   const startPanel=$("start-panel"),authForm=$("auth-form"),accountName=$("account-name"),password=$("account-password"),characterName=$("character-name"),nameWrap=$("character-name-wrap"),authMessage=$("auth-message"),authSubmit=$("auth-submit"),loginTab=$("login-tab"),registerTab=$("register-tab"),notice=$("notice"),hudName=$("hud-name"),onlineCount=$("online-count"),connectionState=$("connection-state");
-  const player={id:null,name:"冒険者",x:1600,y:1300,speed:155,dir:"down",species:"人間",hair:"栗色",skin:"明るい肌",eyes:"青",style:"旅人",outfit:"#4f78a5",accessory:"なし"};
+  const player={id:null,name:"冒険者",x:1600,y:1300,speed:155,dir:"down",species:"人間",hair:"栗色",skin:"明るい肌",eyes:"青",style:"旅人",outfit:"#4f78a5",accessory:"なし",dodgeRequested:false,dodgeTime:0,dodgeCooldown:0,dodgeClock:0,dodging:false,dodgeVX:0,dodgeVY:0,dodgeDir:"down"};
   const others=new Map(),keys=new Set(),pixelSpriteCache=new Map();let started=false,authMode="login",gameData={},camera={x:0,y:0},lastMoveSent=0,lastPresenceSent=0,noticeTimer=null,lastFrame=0;
   let realtimeClient=null,realtimeChannel=null,realtimeId=null;
   const town={x:1600,y:1300};
@@ -352,6 +321,7 @@
     const k=e.key.toLowerCase();
     if(["arrowup","arrowdown","arrowleft","arrowright"," "].includes(k))e.preventDefault();
     if($("admin-gate")&&!$("admin-gate").classList.contains("hidden")&&e.key==="Escape"){closeAdminGate();return;}
+    if(k===" "&&!e.repeat&&started&&!battle&&!interior)player.dodgeRequested=true;
     keys.add(k);if(k==="e"&&started&&!battle){if(interior)leaveBuilding();else interact();}
     if(k==="z"&&battle)battleAttack();if(k==="1"&&battle)battleMagic();if(k==="2"&&battle)battleItem();
   });window.addEventListener("keyup",e=>keys.delete(e.key.toLowerCase()));window.addEventListener("blur",()=>keys.clear());
@@ -697,59 +667,31 @@
     for(let i=0;i<7;i++){ctx.fillStyle=i%2?"rgba(255,242,190,.55)":"rgba(230,220,157,.5)";ctx.beginPath();ctx.ellipse(p.x-22+(i*13)%43,p.y-69+(i%3)*13,3,1.7,-.3,0,Math.PI*2);ctx.fill();}
   }
   function drawMovementSprite(p,q){
+    if(!playerAnimationAtlas.complete||!playerAnimationAtlas.naturalWidth)return false;
     const direction=playerDirectionFiles[p.dir]?p.dir:"down";
     const directionOrder=["down","down-right","right","up-right","up","up-left","left","down-left"];
     const directionIndex=directionOrder.indexOf(direction);
-    if(playerDirectionAtlas.complete&&playerDirectionAtlas.naturalWidth&&directionIndex>=0){
-      const cellW=64,cellH=88;
-      const frameCounts=[7,8,7,8,7,8,7,8];
-      const count=frameCounts[directionIndex];
-      const row=directionIndex*2+(p.running?1:0);
+    if(directionIndex<0)return false;
+    const cell=48;
+    let modeIndex=p.dodging&&playerSlideDirections.has(direction)?2:(p.running?1:0);
+    let frame=0;
+    if(modeIndex===2){
+      frame=Math.min(5,Math.floor((Number(p.dodgeClock)||0)/0.055));
+    }else if(p.moving){
       const animationTime=Number.isFinite(p.walkClock)?p.walkClock:performance.now()/1000;
-      const frame=p.moving?Math.floor(animationTime/(p.running?0.085:0.125))%count:0;
-      ctx.save();
-      ctx.imageSmoothingEnabled=false;
-      ctx.globalAlpha=1;
-      ctx.filter="none";
-      ctx.drawImage(
-        playerDirectionAtlas,
-        frame*cellW,row*cellH,cellW,cellH,
-        q.x-32,q.y-88,64,88
-      );
-      ctx.restore();
-      if(p.name){
-        ctx.save();ctx.font="bold 11px 'Noto Sans JP',sans-serif";ctx.textAlign="center";ctx.lineWidth=3;
-        ctx.strokeStyle="#355044";ctx.strokeText(p.name,q.x,q.y-92);
-        ctx.fillStyle="#fff8df";ctx.fillText(p.name,q.x,q.y-92);ctx.restore();
-      }
-      return true;
+      frame=Math.floor(animationTime/(p.running?0.085:0.125))%8;
     }
-    const mode=p.running?"running":"walking";
-    const sprite=playerGifSprites[mode][direction];
-    if(!sprite)return false;
-    const frames=sprite.frames;
-    if(frames&&frames.length){
-      let frame=frames[0];
-      if(p.moving&&frames.length>1){
-        const total=frames.reduce((sum,item)=>sum+item.duration,0);
-        let elapsed=performance.now()%total;
-        for(const item of frames){
-          if(elapsed<item.duration){frame=item;break;}
-          elapsed-=item.duration;
-        }
-      }
-      ctx.save();ctx.imageSmoothingEnabled=false;
-      ctx.drawImage(frame.bitmap,q.x-32,q.y-88,64,88);
-      ctx.restore();
-    }else if(sprite.image.complete&&sprite.image.naturalWidth){
-      ctx.save();ctx.imageSmoothingEnabled=false;
-      ctx.drawImage(sprite.image,q.x-32,q.y-88,64,88);
-      ctx.restore();
-    }else return false;
+    const row=modeIndex*8+directionIndex;
+    ctx.save();
+    ctx.imageSmoothingEnabled=false;
+    ctx.globalAlpha=1;
+    ctx.filter="none";
+    ctx.drawImage(playerAnimationAtlas,frame*cell,row*cell,cell,cell,q.x-36,q.y-72,72,72);
+    ctx.restore();
     if(p.name){
       ctx.save();ctx.font="bold 11px 'Noto Sans JP',sans-serif";ctx.textAlign="center";ctx.lineWidth=3;
-      ctx.strokeStyle="#355044";ctx.strokeText(p.name,q.x,q.y-92);
-      ctx.fillStyle="#fff8df";ctx.fillText(p.name,q.x,q.y-92);ctx.restore();
+      ctx.strokeStyle="#355044";ctx.strokeText(p.name,q.x,q.y-77);
+      ctx.fillStyle="#fff8df";ctx.fillText(p.name,q.x,q.y-77);ctx.restore();
     }
     return true;
   }
@@ -1018,8 +960,45 @@
     }
     const wasMoving=!!player.moving;
     player.moving=false;player.running=false;
-    let dx=0,dy=0;if(keys.has("w")||keys.has("arrowup"))dy--;if(keys.has("s")||keys.has("arrowdown"))dy++;if(keys.has("a")||keys.has("arrowleft"))dx--;if(keys.has("d")||keys.has("arrowright"))dx++;
-    if(dx||dy){player.moving=true;player.running=keys.has("shift");player.walkClock=(player.walkClock||0)+dt;const len=Math.hypot(dx,dy);dx/=len;dy/=len;const moveSpeed=player.speed*(player.running?1.65:1);const nx=player.x+dx*moveSpeed*dt,ny=player.y+dy*moveSpeed*dt;if(!blocked(nx,player.y))player.x=nx;if(!blocked(player.x,ny))player.y=ny;player.dir=dx<-.3?(dy<-.3?"up-left":dy>.3?"down-left":"left"):dx>.3?(dy<-.3?"up-right":dy>.3?"down-right":"right"):dy<0?"up":"down";}else{player.running=false;}
+    player.dodgeCooldown=Math.max(0,(player.dodgeCooldown||0)-dt);
+    let dx=0,dy=0;
+    if(keys.has("w")||keys.has("arrowup"))dy--;
+    if(keys.has("s")||keys.has("arrowdown"))dy++;
+    if(keys.has("a")||keys.has("arrowleft"))dx--;
+    if(keys.has("d")||keys.has("arrowright"))dx++;
+    if(player.dodgeRequested&&player.dodgeCooldown<=0&&!interior){
+      let vx=dx,vy=dy;
+      if(!vx&&!vy){
+        const vectors={"up":[0,-1],"up-right":[Math.SQRT1_2,-Math.SQRT1_2],"right":[1,0],"down-right":[Math.SQRT1_2,Math.SQRT1_2],"down":[0,1],"down-left":[-Math.SQRT1_2,Math.SQRT1_2],"left":[-1,0],"up-left":[-Math.SQRT1_2,-Math.SQRT1_2]};
+        [vx,vy]=vectors[player.dir]||[0,1];
+      }
+      const length=Math.hypot(vx,vy)||1;vx/=length;vy/=length;
+      player.dodgeVX=vx;player.dodgeVY=vy;
+      player.dodgeDir=vx<-.3?(vy<-.3?"up-left":vy>.3?"down-left":"left"):vx>.3?(vy<-.3?"up-right":vy>.3?"down-right":"right"):vy<0?"up":"down";
+      player.dir=player.dodgeDir;player.dodgeTime=0.33;player.dodgeClock=0;player.dodgeCooldown=0.85;
+    }
+    player.dodgeRequested=false;
+    if(player.dodgeTime>0){
+      player.dodging=true;player.moving=true;player.running=false;
+      player.dodgeClock+=dt;player.walkClock=(player.walkClock||0)+dt;
+      const dodgeSpeed=390;
+      const nx=player.x+player.dodgeVX*dodgeSpeed*dt,ny=player.y+player.dodgeVY*dodgeSpeed*dt;
+      if(!blocked(nx,player.y))player.x=nx;
+      if(!blocked(player.x,ny))player.y=ny;
+      player.dodgeTime=Math.max(0,player.dodgeTime-dt);
+      if(player.dodgeTime===0)player.dodging=false;
+    }else{
+      player.dodging=false;
+      if(dx||dy){
+        player.moving=true;player.running=keys.has("shift");player.walkClock=(player.walkClock||0)+dt;
+        const len=Math.hypot(dx,dy);dx/=len;dy/=len;
+        const moveSpeed=player.speed*(player.running?1.65:1);
+        const nx=player.x+dx*moveSpeed*dt,ny=player.y+dy*moveSpeed*dt;
+        if(!blocked(nx,player.y))player.x=nx;
+        if(!blocked(player.x,ny))player.y=ny;
+        player.dir=dx<-.3?(dy<-.3?"up-left":dy>.3?"down-left":"left"):dx>.3?(dy<-.3?"up-right":dy>.3?"down-right":"right"):dy<0?"up":"down";
+      }else player.running=false;
+    }
     if(realtimeChannel&&!interior&&(player.moving||wasMoving))publishPlayerState(!player.moving);
     camera.x=player.x;camera.y=player.y;
     const outsideTown=!interior&&Math.hypot(player.x-town.x,player.y-town.y)>520;
