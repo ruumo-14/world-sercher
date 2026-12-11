@@ -37,11 +37,7 @@
     "down":"south","down-left":"south-west","left":"west","up-left":"north-west"
   };
   const playerSlideDirections=new Set(["up","down-right","down-left","down"]);
-  const playerDirectionFiles={
-    "up":"north","up-right":"north-east","right":"east","down-right":"south-east",
-    "down":"south","down-left":"south-west","left":"west","up-left":"north-west"
-  };
-  const playerSlideDirections=new Set(["up","down-right","down-left","down"]);
+
 
 
   const $=id=>document.getElementById(id);
