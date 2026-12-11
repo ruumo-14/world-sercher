@@ -224,7 +224,7 @@
     rect(330,54,300,34,"#604331");rect(336,58,288,25,"#f0d6a1");
     ctx.fillStyle="#44332c";ctx.font="bold 22px 'Noto Sans JP',sans-serif";ctx.textAlign="center";ctx.fillText(b.name,480,78);
     ctx.font="14px 'Noto Sans JP',sans-serif";ctx.fillText("Eキー / 操作ボタン：外へ出る",480,535);
-    drawStorybookPersonAt(480,466,player,true,1.15);
+    if(!drawMovementSprite({...player,x:480,y:466,moving:false,running:false,dir:player.dir||'down'},{x:480,y:466}))drawAnimePerson({...player,x:480,y:466},true,true);
   }
   function drawBattle(){
     rect(0,0,W,H,"#77a95f");
