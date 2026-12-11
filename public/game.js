@@ -507,7 +507,7 @@
     if(isPlayer){ctx.fillStyle="#e7c76e";ctx.beginPath();ctx.moveTo(0,-72+bob);ctx.lineTo(-6,-62+bob);ctx.lineTo(6,-62+bob);ctx.fill();}
     ctx.restore();
   }
-  function drawNpcPixelPerson(p){const q=project(p.x,p.y);drawStorybookPersonAt(q.x,q.y,p,false,1.12);}
+  function drawNpcPixelPerson(p){const q=project(p.x,p.y);drawAnimePerson({...p,x:q.x,y:q.y},false,true);}
   function drawPixelPerson(p,isPlayer=false){const q=project(p.x,p.y);drawStorybookPersonAt(q.x,q.y,p,isPlayer,1.18);}
   function drawPlayerName(p){const q=project(p.x,p.y);const label=(p.name||"冒険者").slice(0,12);ctx.save();ctx.font="11px 'Noto Sans JP',sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";ctx.lineJoin="round";ctx.lineWidth=3;ctx.strokeStyle="#3a302b";ctx.strokeText(label,q.x,q.y-79);ctx.fillStyle="#fff3d1";ctx.fillText(label,q.x,q.y-79);ctx.restore();}
   function applyStorybookTexture(){
@@ -694,7 +694,7 @@
     const direction=p.dir||"down";
     const mirror={"up-left":"up-right","left":"right","down-left":"down-right"};
     const sourceDirection=mirror[direction]||direction;
-    const mode=p.running?"run":"walk";
+    const mode=(p.running||p.dodging)?"run":"walk";
     const img=playerGifSprites[mode][sourceDirection]||playerGifSprites.walk[sourceDirection];
     if(!img||!img.complete||!img.naturalWidth)return false;
     ctx.save();ctx.imageSmoothingEnabled=false;ctx.globalAlpha=1;ctx.filter="none";
@@ -930,11 +930,11 @@
     npcs.forEach(n=>objects.push({depth:n.y,draw:()=>drawNpcPixelPerson(n)}));
     for(const p of others.values())objects.push({depth:p.y,draw:()=>{
       const q=project(p.x,p.y);
-      if(!drawMovementSprite(p,q))drawPixelPerson(p,false);
+      if(!drawMovementSprite(p,q))drawAnimePerson({...p,x:q.x,y:q.y},false,true);
     }});
     objects.push({depth:player.y,draw:()=>{
       const q=project(player.x,player.y);
-      if(!drawMovementSprite(player,q))drawPixelPerson(player,true);
+      if(!drawMovementSprite(player,q))drawAnimePerson({...player,x:q.x,y:q.y},true,true);
     }});
     objects.sort((a,b)=>a.depth-b.depth).forEach(o=>o.draw());
     applyStorybookTexture();
