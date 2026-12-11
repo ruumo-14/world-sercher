@@ -37,23 +37,30 @@
       let p=u32(eocd+16),end=p+u32(eocd+12),loaded=0;
       const decoder=new TextDecoder();
       while(p<end&&u32(p)===0x02014b50){
-        const method=u16(p+10),size=u32(p+20),nameLength=u16(p+28),extraLength=u16(p+30),commentLength=u16(p+32),localOffset=u32(p+42);
+        const method=u16(p+10),compressedSize=u32(p+20),size=u32(p+24),nameLength=u16(p+28),extraLength=u16(p+30),commentLength=u16(p+32),localOffset=u32(p+42);
         const name=decoder.decode(bytes.slice(p+46,p+46+nameLength));
         let mode=null,direction=null;
         let m=name.match(/^Idle_v3_(walking|running)_(north|north-east|east|south-east|south)\.gif$/);
         if(m){mode=m[1]==="walking"?"walk":"run";direction=playerAnimationDirections[m[2]];}
         m=name.match(/^Idle_running-slide_(north|south-east|south)(?: \(1\))?\.gif$/);
         if(m){mode="slide";direction=playerAnimationDirections[m[1]];}
-        if(mode&&direction&&method===0){
+        if(mode&&(method===0||method===8)){
           const localNameLength=u16(localOffset+26),localExtraLength=u16(localOffset+28);
           const dataStart=localOffset+30+localNameLength+localExtraLength;
-          const gifBlob=new Blob([bytes.slice(dataStart,dataStart+size)],{type:"image/gif"});
+          const compressed=bytes.slice(dataStart,dataStart+compressedSize);
+          let gifBytes;
+          if(method===0)gifBytes=compressed;
+          else{
+            if(typeof DecompressionStream==="undefined")throw new Error("このブラウザはZIP内GIFの展開に対応していません");
+            const stream=new Blob([compressed]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+            gifBytes=new Uint8Array(await new Response(stream).arrayBuffer());
+          }
+          if(gifBytes.length!==size)throw new Error("GIF展開サイズ不一致: "+name);
+          const gifBlob=new Blob([gifBytes],{type:"image/gif"});
           const url=URL.createObjectURL(gifBlob);playerAnimationUrls.push(url);
           const img=new Image();
           img.onload=()=>{
             loaded++;
-            // GIFの先頭フレームが透明な場合に備え、静止画へ焼き付けず
-            // 元のGIFをそのまま待機表示にも使用する。
             if(mode==="walk")playerAnimations.idle[direction]=img;
           };
           img.onerror=()=>console.error("主人公GIFの読み込み失敗:",name);
@@ -62,11 +69,13 @@
         }
         p+=46+nameLength+extraLength+commentLength;
       }
-      const waitForImages=()=>new Promise(resolve=>{
-        const check=()=>Object.values(playerAnimations).flatMap(group=>Object.values(group)).every(img=>img instanceof HTMLCanvasElement||(img.complete&&img.naturalWidth))?resolve():setTimeout(check,30);
-        check();
-      });
-      await waitForImages();
+      const images=Object.values(playerAnimations).flatMap(group=>Object.values(group));
+      await Promise.all(images.map(img=>new Promise((resolve,reject)=>{
+        if(img.complete&&img.naturalWidth){resolve();return;}
+        img.onload=()=>resolve();
+        img.onerror=()=>reject(new Error("主人公GIFの画像読み込みに失敗"));
+      })));
+      if(!loaded)throw new Error("主人公GIFが1枚も読み込まれていません");
       for(const group of ["walk","run","slide"]){
         const mirrored={"up-left":"up-right","left":"right","down-left":"down-right"};
         for(const [target,source] of Object.entries(mirrored)){
@@ -746,7 +755,7 @@
   }
   function drawAnimePerson(p,isPlayer=false,screenSpace=false){
     const q=screenSpace?{x:p.x,y:p.y}:isoProject(p.x,p.y);if(q.x<-80||q.x>W+80||q.y<-100||q.y>H+100)return;
-    if(!p.isNpc&&(isPlayer||p.id)){if(drawMovementSprite(p,q))return;return;}
+    if(!p.isNpc&&(isPlayer||p.id)&&drawMovementSprite(p,q))return;
     const moving=!!p.moving,phase=moving?Math.sin((p.walkClock||0)*10):0,step=phase*4;
     const skin={"明るい肌":"#f2c9a5","普通の肌":"#dca77f","褐色肌":"#b97858","色白":"#f5d9c2"}[p.skin]||"#f0c6a0";
     const hair={"栗色":"#70442f","金髪":"#e2b85c","黒髪":"#302a35","銀髪":"#c4cbd0","茶色":"#89543a","赤髪":"#a84e42","青髪":"#4e79a4","緑髪":"#58804c"}[p.hair]||"#70442f";
