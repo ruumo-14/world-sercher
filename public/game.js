@@ -76,14 +76,13 @@
         img.onerror=()=>reject(new Error("主人公GIFの画像読み込みに失敗"));
       })));
       if(!loaded)throw new Error("主人公GIFが1枚も読み込まれていません");
-      for(const group of ["walk","run","slide"]){
-        const mirrored={"up-left":"up-right","left":"right","down-left":"down-right"};
+      // 東向き素材を左右反転し、西向き・北西・南西にも同じ元GIFを使用。
+      const mirrored={"left":"right","up-left":"up-right","down-left":"down-right"};
+      for(const group of ["walk","run","slide","idle"]){
         for(const [target,source] of Object.entries(mirrored)){
-          if(playerAnimations[group][source])playerAnimations[group][target]={image:playerAnimations[group][source],flip:true};
+          const original=playerAnimations[group][source];
+          if(original)playerAnimations[group][target]={image:original.image||original,flip:true};
         }
-      }
-      for(const [target,source] of Object.entries({"up-left":"up-right","left":"right","down-left":"down-right"})){
-        if(playerAnimations.idle[source])playerAnimations.idle[target]={image:playerAnimations.idle[source],flip:true};
       }
       playerAnimationsReady=true;
       console.info("最新の主人公GIFを元解像度で読み込みました。",loaded);
@@ -733,7 +732,7 @@
     const image=entry.image||entry;
     const flip=!!entry.flip;
     const width=image.naturalWidth||image.width,height=image.naturalHeight||image.height;
-    if(!width||!height)return false;
+    if(!width||!height||!image.complete&&image instanceof HTMLImageElement)return false;
     ctx.save();
     ctx.imageSmoothingEnabled=false;
     ctx.globalAlpha=1;
