@@ -52,11 +52,9 @@
           const img=new Image();
           img.onload=()=>{
             loaded++;
-            if(mode==="walk"){
-              const still=document.createElement("canvas");still.width=img.naturalWidth;still.height=img.naturalHeight;
-              const stillCtx=still.getContext("2d");stillCtx.imageSmoothingEnabled=false;stillCtx.drawImage(img,0,0);
-              playerAnimations.idle[direction]=still;
-            }
+            // GIFの先頭フレームが透明な場合に備え、静止画へ焼き付けず
+            // 元のGIFをそのまま待機表示にも使用する。
+            if(mode==="walk")playerAnimations.idle[direction]=img;
           };
           img.onerror=()=>console.error("主人公GIFの読み込み失敗:",name);
           img.src=url;
@@ -720,6 +718,8 @@
     const mode=p.dodging?"slide":p.running?"run":p.moving?"walk":"idle";
     const collection=playerAnimations[mode]||playerAnimations.walk;
     let entry=collection[direction]||collection.down||collection.right;
+    // Idle専用画像がない方向でも、歩行GIFへフォールバックして透明表示を防ぐ。
+    if(!entry&&mode==="idle")entry=playerAnimations.walk[direction]||playerAnimations.walk.down||playerAnimations.walk.right;
     if(!entry)return false;
     const image=entry.image||entry;
     const flip=!!entry.flip;
