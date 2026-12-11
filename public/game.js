@@ -91,19 +91,17 @@
   let battleMessage="";
   let battleMessageUntil=0;
   function beginBattle(touched){
-    const group=[{name:touched.name,hp:touched.hp,maxHp:touched.maxHp,color:touched.color,boss:touched.boss}];
+    const group=[{name:touched.name,hp:touched.hp,maxHp:touched.maxHp,color:touched.color,boss:touched.boss,level:touched.level||1}];
     if(!touched.boss){
-      const extras=1+Math.floor(Math.random()*3);
-      for(let i=0;i<extras;i++){
-        const options=[["スライム",24,24,"#8bd7d0"],["森のウルフ",34,34,"#a7aeb8"],["ゴブリン",40,40,"#9ac078"]];
-        const e=options[Math.floor(Math.random()*options.length)];
-        group.push({name:e[0],hp:e[1],maxHp:e[2],color:e[3],boss:false});
-      }
+      const options=[["スライム",24,24,"#8bd7d0"],["森のウルフ",34,34,"#a7aeb8"],["ゴブリン",40,40,"#9ac078"]];
+      const extra=options[Math.floor(Math.random()*options.length)];
+      group.push({name:extra[0],hp:extra[1],maxHp:extra[2],color:extra[3],boss:false,level:1});
     }
-    battle={enemies:group,playerX:120,playerY:0,vy:0,hp:100,maxHp:100,mp:30,maxMp:30,attackCooldown:0,enemyCooldown:1.1,defending:false,herbs:1,finished:false};keys.clear();
-    $("mobile-controls").classList.add("battle-hidden");
-    $("battle-controls").classList.remove("hidden");
-    say(touched.boss?"強敵が現れた！ ボス戦からは逃げられない。":"敵と接触した！ 戦闘開始！");
+    group.forEach((e,i)=>Object.assign(e,{x:610+(i%2)*120,y:210+Math.floor(i/2)*170,attackTimer:1.2+i*.35,telegraph:0,attackX:0,attackY:0}));
+    battle={enemies:group,playerX:260,playerY:300,hp:100,maxHp:100,mp:30,maxMp:30,attackCooldown:0,globalSkillCooldown:0,dodgeCooldown:0,dodgeTime:0,dodgeClock:0,dodgeVX:0,dodgeVY:0,itemCooldowns:[0,0],skillCooldowns:[0,0,0,0],finished:false,walkClock:0};
+    player.dir="right";player.moving=false;player.running=false;player.dodging=false;keys.clear();
+    $("mobile-controls").classList.add("battle-hidden");$("battle-controls").classList.remove("hidden");
+    say(touched.boss?"強敵が現れた！":"敵と遭遇した！");
   }
   function finishBattle(result){
     if(!battle)return;
@@ -126,28 +124,32 @@
       else say("戦闘から離脱した。報酬は獲得しません。");
     },1500);
   }
-  function battleAttack(){
+  function battleFacingVector(){
+    const v={"up":[0,-1],"up-right":[Math.SQRT1_2,-Math.SQRT1_2],"right":[1,0],"down-right":[Math.SQRT1_2,Math.SQRT1_2],"down":[0,1],"down-left":[-Math.SQRT1_2,Math.SQRT1_2],"left":[-1,0],"up-left":[-Math.SQRT1_2,-Math.SQRT1_2]};
+    return v[player.dir]||[0,1];
+  }
+  function battleHit(range,damage,wide=34){
     if(!battle||battle.finished||battle.attackCooldown>0)return;
-    const target=battle.enemies.find(e=>e.hp>0);
-    if(!target)return;
-    target.hp=Math.max(0,target.hp-14);
-    battle.attackCooldown=.38;
+    const [fx,fy]=battleFacingVector();let hits=0;
+    for(const e of battle.enemies){if(e.hp<=0)continue;const dx=e.x-battle.playerX,dy=e.y-battle.playerY,forward=dx*fx+dy*fy,side=Math.abs(dx*fy-dy*fx);if(forward>0&&forward<=range&&side<=wide){e.hp=Math.max(0,e.hp-damage);hits++;}}
+    battle.attackCooldown=.42;battle.attackFlash=.14;if(!hits)say("攻撃が届かなかった！");
     if(battle.enemies.every(e=>e.hp<=0))finishBattle("win");
   }
-  function battleMagic(){
-    if(!battle||battle.finished)return;
-    if(battle.mp<8){say("MPが足りない！");return;}
-    battle.mp-=8;
-    const target=battle.enemies.find(e=>e.hp>0);
-    if(!target)return;
-    target.hp=Math.max(0,target.hp-26);
-    say("火花の魔法！ "+target.name+"にダメージ！");
-    if(battle.enemies.every(e=>e.hp<=0))finishBattle("win");
+  function battleAttack(){battleHit(112,14,34)}
+  function battleSkill(index){
+    if(!battle||battle.finished||battle.globalSkillCooldown>0||battle.skillCooldowns[index]>0)return;
+    if(index===0){if(battle.mp<8){say("MPが足りない！");return;}battle.mp-=8;battleHit(240,25,48);battle.skillCooldowns[0]=3;}
+    else if(index===1){battleHit(145,20,68);battle.skillCooldowns[1]=4;}
+    else if(index===2){battle.hp=Math.min(battle.maxHp,battle.hp+25);battle.skillCooldowns[2]=8;say("回復スキルを発動！");}
+    else{if(battle.mp<12){say("MPが足りない！");return;}battle.mp-=12;battleHit(190,34,90);battle.skillCooldowns[3]=9;}
+    battle.globalSkillCooldown=.16;if(battle.enemies.every(e=>e.hp<=0))finishBattle("win");
   }
-  function battleItem(){
-    if(!battle||battle.finished)return;
-    if(battle.herbs<=0){say("この戦闘で使える薬草はもうない。");return;}
-    battle.herbs--;battle.hp=Math.min(battle.maxHp,battle.hp+28);say("薬草を使った。HPが回復！");
+  function battleMagic(){battleSkill(0)}
+  function battleItem(index=0){
+    if(!battle||battle.finished||battle.itemCooldowns[index]>0)return;
+    if(index===0){battle.hp=Math.min(battle.maxHp,battle.hp+30);say("HP回復アイテムを使用！");}
+    else{battle.mp=Math.min(battle.maxMp,battle.mp+15);say("MP回復アイテムを使用！");}
+    battle.itemCooldowns[index]=12;
   }
   // === World Sercher: unified high-detail 16-bit JRPG renderer ===
   const PAL={
@@ -192,34 +194,22 @@
     drawStorybookPersonAt(480,466,player,true,1.15);
   }
   function drawBattle(){
-    rect(0,0,W,H,"#8bb7c0");
-    for(let i=0;i<9;i++){const x=i*122-20,y=70+(i%3)*24;rect(x,y,72,12,"#d8e6d2");rect(x+15,y-8,48,12,"#edf0d8");}
-    // distant hills, forest line, and layered pixel grass
-    ctx.fillStyle="#719b70";ctx.beginPath();ctx.moveTo(0,300);for(let x=0;x<=W;x+=24)ctx.lineTo(x,270+Math.sin(x/92)*20);ctx.lineTo(W,430);ctx.lineTo(0,430);ctx.fill();
-    for(let i=0;i<15;i++){const x=i*70-12,y=306+(i%3)*13;rect(x+12,y-28,12,35,"#765038");rect(x,y-48,38,28,"#356f46");rect(x+8,y-62,30,24,"#4c914d");rect(x+16,y-70,16,14,"#78ae57");}
-    rect(0,420,W,180,"#b58b59");for(let y=432;y<600;y+=24)for(let x=(y%48)*.5;x<W;x+=48){rect(x,y,44,20,"#c99d68");rect(x+5,y+4,4,3,"#e0bd7d");}
-    // battle HUD frame
-    rect(12,12,264,150,"#47382f");rect(17,17,254,140,"#ead7ad");rect(22,22,244,130,"#f5e8c9");
-    ctx.fillStyle="#49372e";ctx.textAlign="left";ctx.font="bold 17px 'Noto Sans JP',sans-serif";ctx.fillText("冒険者",34,48);
-    ctx.font="14px 'Noto Sans JP',sans-serif";ctx.fillText("HP  "+battle.hp+" / "+battle.maxHp,34,76);ctx.fillText("MP  "+battle.mp+" / "+battle.maxMp,34,103);
-    const bar=(x,y,w,v,max,color)=>{rect(x,y,w,10,"#69584a");rect(x+2,y+2,w-4,6,"#9a8a70");rect(x+2,y+2,(w-4)*Math.max(0,v/max),6,color);};
-    bar(34,84,200,battle.hp,battle.maxHp,"#bd554b");bar(34,111,200,battle.mp,battle.maxMp,"#428eae");
-    // Battle avatar is drawn in screen coordinates.
-    drawMovementSprite({...player,moving:true}, {x:battle.playerX,y:438-battle.playerY});
-    battle.enemies.forEach((e,i)=>{if(e.hp<=0)return;const ex=650+(i%3)*92,ey=422-Math.floor(i/3)*70;
-      ellipse(ex,ey+8,e.boss?46:32,9,"#77654a");
-      if(e.name.includes("スライム")){
-        rect(ex-28,ey-25,56,27,"#377c80");rect(ex-22,ey-35,44,14,"#4ca4a0");rect(ex-12,ey-40,24,8,"#9dd8c8");
-        rect(ex-13,ey-23,7,9,"#fff0d0");rect(ex+7,ey-23,7,9,"#fff0d0");rect(ex-11,ey-21,3,5,"#314d50");rect(ex+9,ey-21,3,5,"#314d50");
-      }else{
-        rect(ex-25,ey-48,50,49,e.color);rect(ex-18,ey-60,36,18,e.color);rect(ex-19,ey-31,8,9,"#fff0d0");rect(ex+11,ey-31,8,9,"#fff0d0");
-        rect(ex-17,ey-29,4,5,"#403735");rect(ex+13,ey-29,4,5,"#403735");
-        if(e.boss){rect(ex-34,ey-58,15,16,"#b18b58");rect(ex+19,ey-58,15,16,"#b18b58");}
-      }
-      ctx.fillStyle="#44352e";ctx.font="bold 13px 'Noto Sans JP',sans-serif";ctx.textAlign="center";ctx.fillText(e.name,ex,ey-67);bar(ex-34,ey-55,68,e.hp,e.maxHp,"#bd554b");
+    rect(0,0,W,H,"#77a95f");
+    for(let y=0;y<H;y+=48)for(let x=0;x<W;x+=48){const v=hash(x/48|0,y/48|0);if(v>.55)rect(x+5,y+7,18,7,"#83b568");if(v<.12)rect(x+27,y+26,8,5,"#659851");}
+    for(let i=0;i<11;i++){const x=34+i*91,y=70+(i%3)*18;rect(x-5,y,10,38,"#805538");rect(x-20,y-22,40,28,"#39784a");rect(x-13,y-39,31,25,"#579653");}
+    rect(18,16,270,130,"#4b3a2e");rect(23,21,260,120,"#f4e5c2");
+    ctx.fillStyle="#4b392d";ctx.textAlign="left";ctx.font="bold 17px 'Noto Sans JP',sans-serif";ctx.fillText(player.name||"冒険者",38,49);ctx.font="14px 'Noto Sans JP',sans-serif";
+    ctx.fillText("HP "+battle.hp+" / "+battle.maxHp,38,78);ctx.fillText("MP "+battle.mp+" / "+battle.maxMp,38,105);
+    const bar=(x,y,w,v,max,color)=>{rect(x,y,w,9,"#806c56");rect(x+2,y+2,(w-4)*Math.max(0,v/max),5,color);};bar(38,84,220,battle.hp,battle.maxHp,"#c85a50");bar(38,111,220,battle.mp,battle.maxMp,"#4b9fc2");
+    battle.enemies.forEach(e=>{if(e.hp<=0)return;if(e.telegraph>0){ctx.fillStyle="rgba(220,75,54,.25)";ctx.beginPath();ctx.arc(e.attackX,e.attackY,58,0,Math.PI*2);ctx.fill();ctx.strokeStyle="#d95d45";ctx.lineWidth=3;ctx.stroke();}
+      ellipse(e.x,e.y+13,29,9,"rgba(54,75,43,.35)");
+      if(e.name.includes("スライム")){rect(e.x-25,e.y-22,50,32,"#3c8e91");rect(e.x-18,e.y-34,36,16,"#59aaa4");rect(e.x-10,e.y-24,6,8,"#fff1d5");rect(e.x+8,e.y-24,6,8,"#fff1d5");}
+      else{rect(e.x-18,e.y-32,36,42,e.color||"#9ab878");rect(e.x-14,e.y-43,28,18,e.color||"#9ab878");rect(e.x-10,e.y-28,5,6,"#fff1d5");rect(e.x+6,e.y-28,5,6,"#fff1d5");}
+      ctx.fillStyle="#45382e";ctx.textAlign="center";ctx.font="bold 12px 'Noto Sans JP',sans-serif";ctx.fillText(e.name,e.x,e.y-52);bar(e.x-30,e.y-47,60,e.hp,e.maxHp,"#c85a50");
     });
-    if(battle.defending){ctx.strokeStyle="#d6eff0";ctx.lineWidth=5;ctx.strokeRect(battle.playerX-23,390-battle.playerY,46,58);}
-    if(battleMessage&&performance.now()<battleMessageUntil){rect(250,210,460,58,"#47382f");rect(255,215,450,48,"#f2dfb5");ctx.fillStyle="#49372e";ctx.textAlign="center";ctx.font="bold 18px 'Noto Sans JP',sans-serif";ctx.fillText(battleMessage,480,245);}
+    drawMovementSprite({...player,x:battle.playerX,y:battle.playerY,moving:!!battle.moving,running:false,dodging:battle.dodgeTime>0,dodgeClock:battle.dodgeClock,walkClock:battle.walkClock},{x:battle.playerX,y:battle.playerY});
+    if(battle.attackFlash>0){const [fx,fy]=battleFacingVector();ctx.strokeStyle="#fff1c6";ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(battle.playerX+fx*24,battle.playerY+fy*24);ctx.lineTo(battle.playerX+fx*84,battle.playerY+fy*84);ctx.stroke();}
+    if(battleMessage&&performance.now()<battleMessageUntil){rect(300,500,360,48,"#49392f");rect(305,505,350,38,"#f3e4c4");ctx.fillStyle="#4b392d";ctx.textAlign="center";ctx.font="bold 16px 'Noto Sans JP',sans-serif";ctx.fillText(battleMessage,480,529);}
   }
   function say(t){notice.textContent=t;notice.classList.add("show");clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>notice.classList.remove("show"),2600)}
   async function responseJson(response){const raw=await response.text();try{return JSON.parse(raw)}catch(_){return{error:"サーバーから正しい応答を受け取れませんでした。Vercelの設定を確認してね。"}}}
@@ -951,20 +941,20 @@
     if(!started||!$("creation-panel").classList.contains("hidden"))return;
     if(battle){
       if(battle.finished)return;
-      let dx=0;if(keys.has("a")||keys.has("arrowleft"))dx--;if(keys.has("d")||keys.has("arrowright"))dx++;
-      battle.playerX=Math.max(35,Math.min(W-35,battle.playerX+dx*260*dt));
-      if((keys.has(" ")||keys.has("w")||keys.has("arrowup"))&&battle.playerY<=0)battle.vy=390;
-      battle.playerY=Math.max(0,battle.playerY+battle.vy*dt);battle.vy-=980*dt;
-      battle.attackCooldown=Math.max(0,battle.attackCooldown-dt);
-      battle.defending=keys.has("x");
-      battle.enemyCooldown-=dt;
-      if(battle.enemyCooldown<=0){
-        const alive=battle.enemies.filter(e=>e.hp>0);
-        if(alive.length){const damage=alive.some(e=>e.boss)?14:alive.length*5;battle.hp=Math.max(0,battle.hp-(battle.defending?Math.ceil(damage*.35):damage));battle.enemyCooldown=1.25;if(battle.hp<=0){battle.finished=true;battleMessage="力尽きてしまった…";battleMessageUntil=performance.now()+1500;setTimeout(()=>{battle=null;player.x=1600;player.y=1300;saveCurrent();$("battle-controls").classList.add("hidden");$("mobile-controls").classList.remove("battle-hidden");say("町へ戻りました。戦闘の続きは今後実装します。");},1500);return;}}
-      }
-      if(battle.playerX>=W-38){
-        finishBattle("escape");
-      }
+      battle.attackCooldown=Math.max(0,battle.attackCooldown-dt);battle.globalSkillCooldown=Math.max(0,battle.globalSkillCooldown-dt);battle.dodgeCooldown=Math.max(0,battle.dodgeCooldown-dt);
+      battle.itemCooldowns=battle.itemCooldowns.map(v=>Math.max(0,v-dt));battle.skillCooldowns=battle.skillCooldowns.map(v=>Math.max(0,v-dt));battle.attackFlash=Math.max(0,(battle.attackFlash||0)-dt);
+      let dx=0,dy=0;if(keys.has("w")||keys.has("arrowup"))dy--;if(keys.has("s")||keys.has("arrowdown"))dy++;if(keys.has("a")||keys.has("arrowleft"))dx--;if(keys.has("d")||keys.has("arrowright"))dx++;
+      if(dx||dy){const len=Math.hypot(dx,dy);dx/=len;dy/=len;player.dir=dx<-.3?(dy<-.3?"up-left":dy>.3?"down-left":"left"):dx>.3?(dy<-.3?"up-right":dy>.3?"down-right":"right"):dy<0?"up":"down";}
+      battle.moving=!!(dx||dy);
+      if(battle.dodgeTime>0){battle.dodgeTime=Math.max(0,battle.dodgeTime-dt);battle.dodgeClock+=dt;battle.playerX=Math.max(42,Math.min(W-42,battle.playerX+battle.dodgeVX*410*dt));battle.playerY=Math.max(95,Math.min(H-35,battle.playerY+battle.dodgeVY*410*dt));}
+      else if(dx||dy){battle.walkClock=(battle.walkClock||0)+dt;battle.playerX=Math.max(42,Math.min(W-42,battle.playerX+dx*190*dt));battle.playerY=Math.max(95,Math.min(H-35,battle.playerY+dy*190*dt));}
+      if(keys.has(" ")&&!battle._spaceWasDown&&battle.dodgeCooldown<=0){let vx=dx,vy=dy;if(!vx&&!vy)[vx,vy]=battleFacingVector();const len=Math.hypot(vx,vy)||1;battle.dodgeVX=vx/len;battle.dodgeVY=vy/len;battle.dodgeTime=.28;battle.dodgeClock=0;battle.dodgeCooldown=.9;}
+      battle._spaceWasDown=keys.has(" ");
+      battle.enemies.forEach(e=>{if(e.hp<=0)return;const ex=battle.playerX-e.x,ey=battle.playerY-e.y,dist=Math.hypot(ex,ey)||1;
+        if(e.telegraph>0){e.telegraph=Math.max(0,e.telegraph-dt);if(e.telegraph===0&&battle.dodgeTime<=0&&Math.hypot(battle.playerX-e.attackX,battle.playerY-e.attackY)<58){battle.hp=Math.max(0,battle.hp-(e.boss?22:12));battleMessage="攻撃を受けた！";battleMessageUntil=performance.now()+700;}}
+        else{e.attackTimer-=dt;if(dist>90){e.x+=ex/dist*45*dt;e.y+=ey/dist*45*dt;}if(e.attackTimer<=0){e.attackX=battle.playerX;e.attackY=battle.playerY;e.telegraph=.65;e.attackTimer=2.1;}}
+      });
+      if(battle.hp<=0){battle.finished=true;battleMessage="力尽きて町へ戻ります";battleMessageUntil=performance.now()+1200;setTimeout(()=>{battle=null;player.x=1600;player.y=1300;saveCurrent();$("battle-controls").classList.add("hidden");$("mobile-controls").classList.remove("battle-hidden");say("町へ戻りました。");},1200);}
       return;
     }
     const wasMoving=!!player.moving;
