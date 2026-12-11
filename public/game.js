@@ -17,7 +17,7 @@
   let interior=null;
   // Load the user's original 48x48 animated GIFs directly from Archive.zip.
   // GIF bytes are extracted without resizing, recolouring or re-encoding.
-  const playerGifSprites={walk:{},run:{}};
+  const playerGifSprites={walk:{},run:{},idle:{}};
   let playerGifReady=false;
   async function loadOriginalPlayerGifs(){
     try{
@@ -694,9 +694,11 @@
     const direction=p.dir||"down";
     const mirror={"up-left":"up-right","left":"right","down-left":"down-right"};
     const sourceDirection=mirror[direction]||direction;
-    const mode=(p.running||p.dodging)?"run":"walk";
+    const mode=(p.running||p.dodging)?"run":p.moving?"walk":"idle";
     const img=playerGifSprites[mode][sourceDirection]||playerGifSprites.walk[sourceDirection];
-    if(!img||!img.complete||!img.naturalWidth)return false;
+    if(!img)return false;
+    if(mode==="idle"){if(!img.width||!img.height)return false;}
+    else if(!img.complete||!img.naturalWidth)return false;
     ctx.save();ctx.imageSmoothingEnabled=false;ctx.globalAlpha=1;ctx.filter="none";
     if(mirror[direction]){
       ctx.translate(q.x,q.y);ctx.scale(-1,1);
