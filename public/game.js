@@ -307,13 +307,13 @@
   function blocked(x,y){if(interior)return x<92||y<92||x>868||y>508;if(x<70||y<70||x>worldW-70||y>worldH-70)return true;if(Math.hypot(x-(water.x+water.w/2),y-(water.y+water.h/2))<220)return true;return buildings.some(b=>x+12>b.x&&x-12<b.x+b.w&&y+8>b.y+32&&y-8<b.y+b.h)}
   const worldW=3000,worldH=2300;
   window.addEventListener("keydown",e=>{
-    if(e.ctrlKey&&e.shiftKey&&(e.code==="Digit5"||e.key==="%")){e.preventDefault();e.stopPropagation();keys.clear();if(started)openAdminGate();return;}
+    if(e.ctrlKey&&e.shiftKey&&(e.code==="Digit5"||e.key==="%")){e.preventDefault();e.stopPropagation();keys.clear();return;}
     const k=e.key.toLowerCase();
     if(["arrowup","arrowdown","arrowleft","arrowright"," "].includes(k))e.preventDefault();
     if($("admin-gate")&&!$("admin-gate").classList.contains("hidden")&&e.key==="Escape"){closeAdminGate();return;}
     if(k===" "&&!e.repeat&&started&&!battle&&!interior)player.dodgeRequested=true;
     keys.add(k);if(k==="e"&&started&&!battle){if(interior)leaveBuilding();else interact();}
-    if(k==="z"&&battle)battleAttack();if(k==="1"&&battle)battleMagic();if(k==="2"&&battle)battleItem();
+    if(k==="z"&&battle)battleAttack();if(k>="1"&&k<="4"&&battle)battleSkill(Number(k)-1);if(k==="5"&&battle)battleItem(0);if(k==="6"&&battle)battleItem(1);
   });window.addEventListener("keyup",e=>keys.delete(e.key.toLowerCase()));window.addEventListener("blur",()=>keys.clear());
   const keyMap={up:"arrowup",down:"arrowdown",left:"arrowleft",right:"arrowright"};document.querySelectorAll("[data-dir]").forEach(b=>{const k=keyMap[b.dataset.dir];b.addEventListener("pointerdown",e=>{e.preventDefault();keys.add(k)});["pointerup","pointercancel","pointerleave"].forEach(t=>b.addEventListener(t,()=>keys.delete(k)))});
   $("interact-button").addEventListener("click",()=>{if(interior)leaveBuilding();else interact()});
@@ -1146,11 +1146,12 @@
   $("open-adventurer").addEventListener("click",()=>{$("adventurer-panel").classList.remove("hidden")});$("close-adventurer").addEventListener("click",()=>$("adventurer-panel").classList.add("hidden"));
 
   $("battle-attack").addEventListener("click",battleAttack);
-  $("battle-magic").addEventListener("click",battleMagic);
-  $("battle-item").addEventListener("click",battleItem);
-  const defendButton=$("battle-defend");
-  defendButton.addEventListener("pointerdown",e=>{e.preventDefault();keys.add("x")});
-  ["pointerup","pointercancel","pointerleave"].forEach(t=>defendButton.addEventListener(t,()=>keys.delete("x")));
+  $("battle-skill-1").addEventListener("click",()=>battleSkill(0));
+  $("battle-skill-2").addEventListener("click",()=>battleSkill(1));
+  $("battle-skill-3").addEventListener("click",()=>battleSkill(2));
+  $("battle-skill-4").addEventListener("click",()=>battleSkill(3));
+  $("battle-item").addEventListener("click",()=>battleItem(0));
+  $("battle-item-2").addEventListener("click",()=>battleItem(1));
   document.querySelectorAll("[data-battle-key]").forEach(button=>{
     const key=button.dataset.battleKey;
     button.addEventListener("pointerdown",e=>{e.preventDefault();keys.add(key)});
