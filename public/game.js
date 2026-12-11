@@ -15,46 +15,28 @@
   townArt.src="/assets/world-sercher-gba-atlas.png";
   townArt.onerror=()=>console.warn("新しい街素材を読み込めませんでした。");
   let interior=null;
-  // Load the user's original 48x48 animated GIFs directly from Archive.zip.
-  // GIF bytes are extracted without resizing, recolouring or re-encoding.
-  const playerGifSprites={walk:{},run:{},idle:{}};
-  let playerGifReady=false;
-  async function loadOriginalPlayerGifs(){
-    try{
-      const response=await fetch("/assets/Archive.zip",{cache:"no-cache"});
-      if(!response.ok)throw new Error("Archive.zip HTTP "+response.status);
-      const bytes=await response.arrayBuffer(),view=new DataView(bytes);
-      const u16=o=>view.getUint16(o,true),u32=o=>view.getUint32(o,true);
-      let eocd=-1;
-      for(let p=bytes.byteLength-22;p>=Math.max(0,bytes.byteLength-65558);p--){
-        if(u32(p)===0x06054b50){eocd=p;break;}
-      }
-      if(eocd<0)throw new Error("ZIP directory missing");
-      let p=u32(eocd+16),end=p+u32(eocd+12),loaded=0;
-      while(p<end&&u32(p)===0x02014b50){
-        const method=u16(p+10),compressedSize=u32(p+20),nameLen=u16(p+28),extraLen=u16(p+30),commentLen=u16(p+32),localOffset=u32(p+42);
-        const nameBytes=new Uint8Array(bytes,p+46,nameLen);
-        const name=new TextDecoder().decode(nameBytes);
-        const match=name.match(/^Idle_(walking|running)-8-frames_(south|south-west|west|north-west|north|north-east|east|south-east)(?: \(1\))?\.gif$/);
-        if(match&&method===0){
-          const localNameLen=u16(localOffset+26),localExtraLen=u16(localOffset+28),dataStart=localOffset+30+localNameLen+localExtraLen;
-          const blob=new Blob([bytes.slice(dataStart,dataStart+compressedSize)],{type:"image/gif"});
-          const url=URL.createObjectURL(blob),img=new Image();
-          img.onload=()=>{loaded++;};
-          img.onerror=()=>console.warn("GIF読込失敗:",name);
-          img.src=url;
-          const mode=match[1]==="walking"?"walk":"run";
-          const dir=match[2].replace("south","down").replace("north","up").replace("east","right").replace("west","left").replace("down","south").replace("up","north");
-          const key=({south:"down","south-east":"down-right","south-west":"down-left",north:"up","north-east":"up-right","north-west":"up-left",east:"right",west:"left"})[match[2]];
-          if(key)playerGifSprites[mode][key]=img;
-        }
-        p+=46+nameLen+extraLen+commentLen;
-      }
-      playerGifReady=true;
-      console.info("Original player GIFs loaded",playerGifSprites);
-    }catch(error){console.error("主人公の元GIFを読み込めません:",error);}
-  }
-  loadOriginalPlayerGifs();
+  // 最新の主人公グラフィック：ユーザー提供の8方向スプライトシートを直接使用。
+  // 512x1280 PNG / 64x64 per frame / 8 columns. 元画像の画素を補間しない。
+  const playerDirectionAtlas=new Image();
+  playerDirectionAtlas.src="/assets/player-direction-atlas.png";
+  playerDirectionAtlas.onload=()=>console.info("最新主人公スプライトを読み込みました。");
+  playerDirectionAtlas.onerror=()=>console.error("最新主人公スプライトを読み込めません。");
+  const PLAYER_FRAME=64;
+  const playerRows={
+    "down":{idle:0,walk:1,run:17},
+    "down-left":{idle:2,walk:2,run:3},
+    "left":{idle:4,walk:4,run:5},
+    "up-left":{idle:6,walk:6,run:7},
+    "up":{idle:8,walk:9,run:9},
+    "up-right":{idle:10,walk:10,run:11},
+    "right":{idle:12,walk:12,run:13},
+    "down-right":{idle:14,walk:14,run:15}
+  };
+  const playerDirectionFiles={
+    "up":"north","up-right":"north-east","right":"east","down-right":"south-east",
+    "down":"south","down-left":"south-west","left":"west","up-left":"north-west"
+  };
+  const playerSlideDirections=new Set(["up","down-right","down-left","down"]);
   const playerDirectionFiles={
     "up":"north","up-right":"north-east","right":"east","down-right":"south-east",
     "down":"south","down-left":"south-west","left":"west","up-left":"north-west"
@@ -690,22 +672,20 @@
     for(let i=0;i<7;i++){ctx.fillStyle=i%2?"rgba(255,242,190,.55)":"rgba(230,220,157,.5)";ctx.beginPath();ctx.ellipse(p.x-22+(i*13)%43,p.y-69+(i%3)*13,3,1.7,-.3,0,Math.PI*2);ctx.fill();}
   }
   function drawMovementSprite(p,q){
-    if(!playerGifReady)return false;
-    const direction=p.dir||"down";
-    const mirror={"up-left":"up-right","left":"right","down-left":"down-right"};
-    const sourceDirection=mirror[direction]||direction;
+    const atlas=playerDirectionAtlas;
+    if(!atlas.complete||!atlas.naturalWidth)return false;
+    const direction=p.dir||"down",rows=playerRows[direction]||playerRows.down;
     const mode=(p.running||p.dodging)?"run":p.moving?"walk":"idle";
-    const img=playerGifSprites[mode][sourceDirection]||playerGifSprites.walk[sourceDirection];
-    if(!img)return false;
-    if(mode==="idle"){if(!img.width||!img.height)return false;}
-    else if(!img.complete||!img.naturalWidth)return false;
-    ctx.save();ctx.imageSmoothingEnabled=false;ctx.globalAlpha=1;ctx.filter="none";
-    if(mirror[direction]){
-      ctx.translate(q.x,q.y);ctx.scale(-1,1);
-      ctx.drawImage(img,-24,-60,48,48);
-    }else{
-      ctx.drawImage(img,q.x-24,q.y-60,48,48);
-    }
+    const row=rows[mode]??rows.walk;
+    const clock=mode==="run"?(p.dodgeClock||p.walkClock||0):(p.walkClock||0);
+    const frame=mode==="idle"?0:Math.floor(clock*(mode==="run"?12:8))%8;
+    const sx=frame*PLAYER_FRAME,sy=row*PLAYER_FRAME;
+    if(sx+PLAYER_FRAME>atlas.naturalWidth||sy+PLAYER_FRAME>atlas.naturalHeight)return false;
+    ctx.save();
+    ctx.imageSmoothingEnabled=false;
+    ctx.globalAlpha=1;
+    ctx.filter="none";
+    ctx.drawImage(atlas,sx,sy,PLAYER_FRAME,PLAYER_FRAME,q.x-32,q.y-60,64,64);
     ctx.restore();
     if(p.name){
       ctx.save();ctx.font="bold 11px 'Noto Sans JP',sans-serif";ctx.textAlign="center";ctx.lineWidth=3;
