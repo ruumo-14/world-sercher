@@ -41,9 +41,9 @@
         const method=u16(p+10),compressedSize=u32(p+20),size=u32(p+24),nameLength=u16(p+28),extraLength=u16(p+30),commentLength=u16(p+32),localOffset=u32(p+42);
         const name=decoder.decode(bytes.slice(p+46,p+46+nameLength));
         let mode=null,direction=null;
-        let m=name.match(/^Idle_v3_(walking|running)_(north|north-east|east|south-east|south)\\.gif$/);
+        let m=name.match(/^Idle_v3_(walking|running)_(north|north-east|east|south-east|south)\.gif$/);
         if(m){mode=m[1]==="walking"?"walk":"run";direction=playerAnimationDirections[m[2]];}
-        m=name.match(/^Idle_running-slide_(north|south-east|south)(?: \\(1\\))?\\.gif$/);
+        m=name.match(/^Idle_running-slide_(north|south-east|south)(?: \(1\))?\.gif$/);
         if(m){mode="slide";direction=playerAnimationDirections[m[1]];}
         if(mode&&(method===0||method===8)){
           const localNameLength=u16(localOffset+26),localExtraLength=u16(localOffset+28);
