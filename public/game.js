@@ -24,7 +24,7 @@
   };
   async function loadPlayerAnimationArchive(){
     try{
-      const response=await fetch("/assets/player-current.zip?v=20261211",{cache:"no-store"});
+      const response=await fetch("/assets/player-current.zip?v=20261213-animation-loader-fix",{cache:"no-store"});
       if(!response.ok)throw new Error("player-current.zip HTTP "+response.status);
       const bytes=new Uint8Array(await response.arrayBuffer());
       const view=new DataView(bytes.buffer);
@@ -34,15 +34,16 @@
         if(u32(p)===0x06054b50){eocd=p;break;}
       }
       if(eocd<0)throw new Error("ZIP central directory not found");
-      let p=u32(eocd+16),end=p+u32(eocd+12),loaded=0;
+      let p=u32(eocd+16),end=p+u32(eocd+12);
       const decoder=new TextDecoder();
+      const pending=[];
       while(p<end&&u32(p)===0x02014b50){
         const method=u16(p+10),compressedSize=u32(p+20),size=u32(p+24),nameLength=u16(p+28),extraLength=u16(p+30),commentLength=u16(p+32),localOffset=u32(p+42);
         const name=decoder.decode(bytes.slice(p+46,p+46+nameLength));
         let mode=null,direction=null;
-        let m=name.match(/^Idle_v3_(walking|running)_(north|north-east|east|south-east|south)\.gif$/);
+        let m=name.match(/^Idle_v3_(walking|running)_(north|north-east|east|south-east|south)\\.gif$/);
         if(m){mode=m[1]==="walking"?"walk":"run";direction=playerAnimationDirections[m[2]];}
-        m=name.match(/^Idle_running-slide_(north|south-east|south)(?: \(1\))?\.gif$/);
+        m=name.match(/^Idle_running-slide_(north|south-east|south)(?: \\(1\\))?\\.gif$/);
         if(m){mode="slide";direction=playerAnimationDirections[m[1]];}
         if(mode&&(method===0||method===8)){
           const localNameLength=u16(localOffset+26),localExtraLength=u16(localOffset+28);
@@ -59,24 +60,21 @@
           const gifBlob=new Blob([gifBytes],{type:"image/gif"});
           const url=URL.createObjectURL(gifBlob);playerAnimationUrls.push(url);
           const img=new Image();
-          img.onload=()=>{
-            loaded++;
-            if(mode==="walk")playerAnimations.idle[direction]=img;
-          };
-          img.onerror=()=>console.error("主人公GIFの読み込み失敗:",name);
+          const loaded=new Promise((resolve,reject)=>{
+            img.onload=()=>resolve(img);
+            img.onerror=()=>reject(new Error("主人公GIFの画像読み込みに失敗: "+name));
+          });
           img.src=url;
           playerAnimations[mode][direction]=img;
+          pending.push(loaded);
         }
         p+=46+nameLength+extraLength+commentLength;
       }
-      const images=Object.values(playerAnimations).flatMap(group=>Object.values(group));
-      await Promise.all(images.map(img=>new Promise((resolve,reject)=>{
-        if(img.complete&&img.naturalWidth){resolve();return;}
-        img.onload=()=>resolve();
-        img.onerror=()=>reject(new Error("主人公GIFの画像読み込みに失敗"));
-      })));
-      if(!loaded)throw new Error("主人公GIFが1枚も読み込まれていません");
-      // 東向き素材を左右反転し、西向き・北西・南西にも同じ元GIFを使用。
+      await Promise.all(pending);
+      for(const direction of Object.keys(playerAnimations.walk)){
+        playerAnimations.idle[direction]=playerAnimations.walk[direction];
+      }
+      // 東向き素材を左右反転し、西・北西・南西にも元画像のまま使用する。
       const mirrored={"left":"right","up-left":"up-right","down-left":"down-right"};
       for(const group of ["walk","run","slide","idle"]){
         for(const [target,source] of Object.entries(mirrored)){
@@ -84,9 +82,10 @@
           if(original)playerAnimations[group][target]={image:original.image||original,flip:true};
         }
       }
+      if(!pending.length)throw new Error("主人公GIFが1枚も見つかりません");
       playerAnimationsReady=true;
-      console.info("最新の主人公GIFを元解像度で読み込みました。",loaded);
-    }catch(error){console.error("最新の主人公GIFを読み込めません:",error);}
+      console.info("主人公GIFを元解像度で読み込みました。",pending.length);
+    }catch(error){console.error("主人公GIFを読み込めません:",error);}
   }
   loadPlayerAnimationArchive();
   const playerDirectionFiles={up:"north","up-right":"north-east",right:"east","down-right":"south-east",down:"south","down-left":"south-west",left:"west","up-left":"north-west"};
