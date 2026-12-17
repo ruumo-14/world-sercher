@@ -472,31 +472,31 @@
   function drawTree(wx,wy,index=0){
     const p=project(wx,wy),x=Math.round(p.x),y=Math.round(p.y);
     if(x<-100||y<-140||x>W+100||y>H+100)return;
-    rect(x-16,y+3,34,7,"#527b45");
-    rect(x-5,y-29,10,34,"#765039");
-    rect(x-20,y-48,40,25,"#3f7946");
-    rect(x-15,y-61,30,18,"#4c8b4b");
-    rect(x-7,y-68,14,12,"#65a45a");
-    rect(x-11,y-45,7,5,"#80b76a");
+    // GBA-style layered tree canopy with a readable trunk and pixel highlights.
+    rect(x-22,y+2,44,10,"#527b45");rect(x-16,y+5,32,4,"#426d3d");
+    rect(x-7,y-34,14,40,"#765039");rect(x-4,y-31,5,34,"#9b6c45");
+    rect(x-27,y-57,54,27,"#285f3c");rect(x-23,y-70,46,25,"#347744");
+    rect(x-16,y-82,32,22,"#43894a");rect(x-8,y-91,18,17,"#5b9b50");
+    rect(x-18,y-61,10,7,"#75b65c");rect(x+7,y-75,9,6,"#78b85d");
+    rect(x-4,y-49,8,5,"#1f5637");rect(x+13,y-42,7,5,"#2a673d");
+    if(index%4===0)rect(x-25,y-46,7,5,"#e6c96d");
   }
   function drawHouse(b,index=0){
     const p=project(b.x+b.w/2,b.y+b.h/2),x=Math.round(p.x),y=Math.round(p.y);
     if(x<-260||y<-280||x>W+260||y>H+280)return;
     const w=Math.max(76,Math.min(130,b.w*.78)),h=Math.max(58,Math.min(92,b.h*.72));
-    const colors=b.name==="武器屋"?["#8d9695","#52677b"]:
-      b.name==="鍛冶屋"?["#77716b","#514b47"]:
-      b.name==="冒険者ギルド"?["#bd745d","#694657"]:
-      b.name==="宿屋"?["#c49a68","#985d43"]:
-      b.name==="道具屋"?["#b99a68","#6d7950"]:
-      b.name==="理髪店"?["#e2c9a7","#c56f70"]:["#c49a70","#895b49"];
-    rect(x-w/2-5,y+h/2-2,w+10,8,"#557b48");
-    rect(x-w/2,y-h/2+12,w,h-12,colors[0]);
-    rect(x-w/2-7,y-h/2,w+14,20,colors[1]);
-    rect(x-w/2+8,y-h/2+17,12,12,"#d8bd8b");
-    rect(x+w/2-20,y-h/2+17,12,12,"#d8bd8b");
-    rect(x-9,y+h/2-29,18,27,"#684a39");
-    rect(x-4,y+h/2-18,3,3,"#e7ca8e");
-    rect(x-17,y-h/2-7,34,5,"#765039");
+    const palette={"鍛冶屋":["#8c7770","#4c4b50","#a94e36"],"冒険者ギルド":["#c5a06b","#654d42","#47705b"],"宿屋":["#d1ad79","#8b5146","#c66d4f"],"道具屋":["#c4ad79","#61794d","#d5b65d"],"服屋":["#d8c29b","#77618a","#b56d8d"],"食料品店":["#c4b17e","#70834d","#d1a84d"],"町役場":["#c8c0a5","#697b82","#b5a16b"],"厩舎":["#b99a70","#76543c","#9b754b"],"倉庫":["#b79a70","#806144","#9d8059"],"農場":["#c9b17b","#6d854d","#c6a14d"],"クラフト工房":["#c5a17a","#75604a","#9c7650"]};
+    const c=palette[b.name]||["#c8a77a","#895b49","#b86b4d"];
+    rect(x-w/2-9,y+h/2-3,w+18,10,"#527b45");rect(x-w/2-5,y+h/2-6,w+10,5,"#6e9b4e");
+    rect(x-w/2,y-h/2+15,w,h-15,c[0]);rect(x-w/2+3,y+h/2-17,w-6,8,"#9b805d");
+    rect(x-w/2-8,y-h/2+3,w+16,23,c[1]);rect(x-w/2-5,y-h/2,w+10,8,"#473d37");
+    for(let k=0;k<Math.floor(w/22);k++)rect(x-w/2+8+k*22,y-h/2+7,3,16,c[2]);
+    rect(x-w/2+9,y-h/2+27,12,13,"#e4cb91");rect(x-w/2+12,y-h/2+30,6,7,"#75a9a7");
+    rect(x+w/2-22,y-h/2+27,12,13,"#e4cb91");rect(x+w/2-19,y-h/2+30,6,7,"#75a9a7");
+    rect(x-10,y+h/2-31,20,25,"#634633");rect(x-6,y+h/2-24,3,3,"#e5c57c");
+    rect(x-18,y-h/2-8,36,5,"#d7bd83");
+    rect(x+Math.floor(w/2)-4,y-5,4,17,"#765039");rect(x+Math.floor(w/2)-16,y-9,27,13,"#e3cf9d");rect(x+Math.floor(w/2)-13,y-6,21,7,c[1]);
+    rect(x-w/2+5,y+h/2-7,w-10,3,"#765039");
   }
   function drawStorybookPersonAt(x,y,p,isPlayer=false,scale=1){
     ctx.save();ctx.translate(Math.round(x),Math.round(y));ctx.scale(scale,scale);
